@@ -1,0 +1,45 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: today-up-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: todayup
+      MYSQL_USER: todayup
+      MYSQL_PASSWORD: todayup_pw
+      MYSQL_ROOT_PASSWORD: root_pw
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "13306:3306"
+    volumes:
+      - today-up-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: today-up-api:dev
+    container_name: today-up-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/todayup?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: todayup
+      SPRING_DATASOURCE_PASSWORD: todayup_pw
+      JWT_SECRET_KEY: qweiofjqewmiofqe3mifo130i2jen1390kf123r3efdf13f341f134f
+      TZ: Asia/Seoul
+    ports:
+      - "18081:8080"
+
+volumes:
+  today-up-mysql-data:

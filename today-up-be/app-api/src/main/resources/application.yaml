@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: today-up
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:13306/todayup?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:com.mysql.cj.jdbc.Driver}
+    username: ${SPRING_DATASOURCE_USERNAME:todayup}
+    password: ${SPRING_DATASOURCE_PASSWORD:todayup_pw}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+    persist-authorization: true
+
+jwt:
+  access-token-expiration-ms: 10800000
+  secret-key: ${JWT_SECRET_KEY:qweiofjqewmiofqe3mifo130i2jen1390kf123r3efdf13f341f134f}
