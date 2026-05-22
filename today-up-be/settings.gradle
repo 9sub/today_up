@@ -1,0 +1,11 @@
+rootProject.name = 'today-up'
+
+include ':common'
+include ':domain'
+include ':api'
+include ':worker'
+
+project(':common').projectDir = file('app-common')
+project(':domain').projectDir = file('app-domain')
+project(':api').projectDir = file('app-api')
+project(':worker').projectDir = file('app-worker')
