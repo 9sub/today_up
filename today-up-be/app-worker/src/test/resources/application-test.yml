@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:tc:mysql:8.4:///todayup?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: todayup
+    password: todayup_pw
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.MySQLDialect
+  test:
+    database:
+      replace: none
+
+today-up:
+  worker:
+    scheduling:
+      pool-size: 2
+      chained-forecast-cron: "0 0 0 * * *"
+      zone: Asia/Seoul
