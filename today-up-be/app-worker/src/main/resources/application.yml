@@ -21,6 +21,7 @@ spring:
 today-up:
   worker:
     scheduling:
+      ultra-short-forecast-cron: "0 0/10 * * * *"
       pool-size: ${WORKER_SCHEDULING_POOL_SIZE:6}
       chained-forecast-cron: ${WORKER_CHAINED_FORECAST_CRON:0 2 2,5,8,11,14,17,20,23 * * *}
       zone: ${WORKER_SCHEDULING_ZONE:Asia/Seoul}
