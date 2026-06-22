@@ -7,6 +7,9 @@ This file defines project-specific rules for agents working in `today-up-be`.
 - Source backend: `../../Team6-6CanDoIt/backend`
 - Target backend: `.` (`a11_final_yerin_soohwan/today-up-be`)
 - Migration checklist: `BE_MIGRATION_TODO.md`
+- Domain harness requirements: `DOMAIN_HARNESS_REQUIREMENTS.md`
+- Execution plan: `MASTER_PLAN.md`
+- Monitoring guide: `MONITORING.md`
 - Language/framework: Java 21, Gradle, Spring Boot 4.0.6
 
 ## Non-Negotiable Architecture Rule
@@ -66,11 +69,13 @@ When migrating old code, fold it into one of the 4 existing modules.
 
 Work from `BE_MIGRATION_TODO.md`. Current highest priorities:
 
-1. Make tests run reliably without requiring manual local MySQL.
-2. Migrate worker/batch/weather ingestion into `app-worker`.
-3. Migrate weather card API into `app-api` and supporting domain logic into `app-domain`.
-4. Migrate interaction/report/like/card history behavior.
-5. Restore Redis, KMA, S3, Querydsl, and Testcontainers support inside the 4-module structure.
+1. Keep `DOMAIN_HARNESS_REQUIREMENTS.md` aligned with requested feature behavior before adding harnesses.
+2. Follow `MASTER_PLAN.md` for phase order unless the user explicitly reprioritizes.
+3. Make tests run reliably without requiring manual local MySQL.
+4. Migrate worker/batch/weather ingestion into `app-worker`.
+5. Migrate weather card API into `app-api` and supporting domain logic into `app-domain`.
+6. Migrate interaction/report/like/card history behavior.
+7. Restore Redis, KMA, S3, Querydsl, and Testcontainers support inside the 4-module structure.
 
 ## Build And Test Commands
 
@@ -172,4 +177,5 @@ A migration task is not done until:
 - The migrated behavior is wired into the 4-module target structure.
 - Relevant tests pass or a concrete remaining blocker is documented.
 - `BE_MIGRATION_TODO.md` is updated if task status changes.
+- `DOMAIN_HARNESS_REQUIREMENTS.md` or `MASTER_PLAN.md` is updated if scope, priority, or domain behavior changes.
 - No generated build artifacts or IDE files are introduced.
