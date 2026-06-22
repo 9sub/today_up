@@ -74,7 +74,7 @@ Runtime requirement:
   - [x] Worker context test with Testcontainers MySQL
   - [ ] Short forecast KMA API call and mapping
   - [ ] Short forecast JDBC/Redis write behavior
-  - [ ] Ultra short forecast batch flow
+  - [x] Ultra short forecast batch flow
   - [ ] Mountain forecast batch flow
   - [ ] JDBC writers
   - [ ] Redis writers

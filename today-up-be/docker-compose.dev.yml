@@ -26,6 +26,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        MODULE: api
     image: today-up-api:dev
     container_name: today-up-api
     restart: unless-stopped
@@ -40,6 +42,27 @@ services:
       TZ: Asia/Seoul
     ports:
       - "18081:8080"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: worker
+    image: today-up-worker:dev
+    container_name: today-up-worker
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/todayup?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: todayup
+      SPRING_DATASOURCE_PASSWORD: todayup_pw
+      KMA_API_KEY: ${KMA_API_KEY:?Set KMA_API_KEY before running docker compose}
+      KMA_API_BASE_URL: ${KMA_API_BASE_URL:-https://apihub.kma.go.kr}
+      KMA_API_ULTRA_ROWS: ${KMA_API_ULTRA_ROWS:-1000}
+      TZ: Asia/Seoul
 
 volumes:
   today-up-mysql-data:

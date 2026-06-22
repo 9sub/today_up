@@ -12,7 +12,7 @@ public final class ForecastApiTimeUtil {
     private ForecastApiTimeUtil(){}
 
     public static ForecastApiTime getUltraShortBaseTime(LocalDateTime now){
-        LocalDateTime baseDateTime =now.minusMinutes(45)
+        LocalDateTime baseDateTime = now.minusMinutes(75)
                 .withMinute(30)
                 .withSecond(0)
                 .withNano(0);
@@ -24,4 +24,3 @@ public final class ForecastApiTimeUtil {
     }
 
 }
-

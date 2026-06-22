@@ -1,5 +1,6 @@
 package org.example.todayup.worker.kma.config;
 
+import org.example.todayup.worker.kma.ultrashort.UltraShortForecastApiCaller;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;

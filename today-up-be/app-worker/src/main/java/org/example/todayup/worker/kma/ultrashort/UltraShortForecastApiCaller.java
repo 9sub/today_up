@@ -10,7 +10,7 @@ public class UltraShortForecastApiCaller extends AbstractUltraShortForecastApiCa
 
     @Override
     protected String getApiPath() {
-        return "/api/typ02/openApi/VilageFcstInfoService_2.0/getUltraSrtFcst";
+        return "/api/typ01/cgi-bin/url/nph-dfs_vsrt_grd";
     }
 
 }
