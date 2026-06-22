@@ -1,6 +1,7 @@
 package org.example.todayup.worker.batch.forecast.chained.config;
 
 import static org.example.todayup.worker.batch.support.BatchNames.Jobs.SCHEDULED_CHAINED_FORECAST_JOB;
+import static org.example.todayup.worker.batch.support.BatchNames.Jobs.SCHEDULED_ULTRA_SHORT_FORECAST_JOB;
 import static org.example.todayup.worker.batch.support.BatchNames.Jobs.STARTUP_CHAINED_FORECAST_JOB;
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.SCHEDULED_MOUNTAIN_FORECAST_STEP;
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.SCHEDULED_SHORT_FORECAST_STEP;
@@ -42,13 +43,20 @@ public class ChainedForecastJobConfig {
     @Bean(name = SCHEDULED_CHAINED_FORECAST_JOB)
     public Job scheduledChainedForecastJob(
             @Qualifier(SCHEDULED_SHORT_FORECAST_STEP) Step scheduledShortForecastStep,
-            @Qualifier(SCHEDULED_ULTRA_SHORT_FORECAST_STEP) Step scheduledUltraShortForecastStep,
             @Qualifier(SCHEDULED_MOUNTAIN_FORECAST_STEP) Step scheduledMountainForecastStep
     ) {
         return new JobBuilder(SCHEDULED_CHAINED_FORECAST_JOB, jobRepository)
                 .start(scheduledShortForecastStep)
-                .next(scheduledUltraShortForecastStep)
                 .next(scheduledMountainForecastStep)
+                .build();
+    }
+
+    @Bean(name = SCHEDULED_ULTRA_SHORT_FORECAST_JOB)
+    public Job scheduledUltraShortForecastJob(
+            @Qualifier(SCHEDULED_ULTRA_SHORT_FORECAST_STEP) Step scheduledUltraShortForecastStep
+    ) {
+        return new JobBuilder(SCHEDULED_ULTRA_SHORT_FORECAST_JOB, jobRepository)
+                .start(scheduledUltraShortForecastStep)
                 .build();
     }
 }

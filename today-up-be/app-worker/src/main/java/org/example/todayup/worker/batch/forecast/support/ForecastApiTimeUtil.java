@@ -12,8 +12,10 @@ public final class ForecastApiTimeUtil {
     private ForecastApiTimeUtil(){}
 
     public static ForecastApiTime getUltraShortBaseTime(LocalDateTime now){
-        LocalDateTime baseDateTime = now.minusMinutes(75)
-                .withMinute(30)
+        LocalDateTime availableDateTime = now.minusMinutes(20);
+        int baseMinute = (availableDateTime.getMinute() / 10) * 10;
+        LocalDateTime baseDateTime = availableDateTime
+                .withMinute(baseMinute)
                 .withSecond(0)
                 .withNano(0);
 

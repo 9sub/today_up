@@ -12,6 +12,7 @@ public final class BatchNames {
 
         public static final String STARTUP_CHAINED_FORECAST_JOB = "startupChainedForecastJob";
         public static final String SCHEDULED_CHAINED_FORECAST_JOB = "scheduledChainedForecastJob";
+        public static final String SCHEDULED_ULTRA_SHORT_FORECAST_JOB = "scheduledUltraShortForecastJob";
     }
 
     public static final class Steps {

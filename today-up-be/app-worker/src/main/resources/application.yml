@@ -23,6 +23,7 @@ today-up:
     scheduling:
       pool-size: ${WORKER_SCHEDULING_POOL_SIZE:6}
       chained-forecast-cron: ${WORKER_CHAINED_FORECAST_CRON:0 2 2,5,8,11,14,17,20,23 * * *}
+      ultra-short-forecast-cron: ${WORKER_ULTRA_SHORT_FORECAST_CRON:0 */10 * * * *}
       zone: ${WORKER_SCHEDULING_ZONE:Asia/Seoul}
 
 kma:

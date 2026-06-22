@@ -62,6 +62,7 @@ services:
       KMA_API_KEY: ${KMA_API_KEY:?Set KMA_API_KEY before running docker compose}
       KMA_API_BASE_URL: ${KMA_API_BASE_URL:-https://apihub.kma.go.kr}
       KMA_API_ULTRA_ROWS: ${KMA_API_ULTRA_ROWS:-1000}
+      WORKER_ULTRA_SHORT_FORECAST_CRON: ${WORKER_ULTRA_SHORT_FORECAST_CRON:-0 */10 * * * *}
       TZ: Asia/Seoul
 
 volumes:
