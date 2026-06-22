@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record WorkerSchedulingProperties(
         int poolSize,
         String chainedForecastCron,
+        String ultraShortForecastCron,
         String zone
 ) {
 }

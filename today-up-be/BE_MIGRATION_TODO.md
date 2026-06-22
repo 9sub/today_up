@@ -44,6 +44,7 @@ Runtime requirement:
 - [x] Some domain entities and JPA repositories
 - [x] Swagger basic configuration
 - [x] Dev Dockerfile / Docker Compose skeleton
+- [x] Basic DB-backed forecast query API for saved `forecast` rows
 
 ## High Priority
 

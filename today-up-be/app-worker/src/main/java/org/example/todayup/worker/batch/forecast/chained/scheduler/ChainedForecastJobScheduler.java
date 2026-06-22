@@ -1,6 +1,7 @@
 package org.example.todayup.worker.batch.forecast.chained.scheduler;
 
 import static org.example.todayup.worker.batch.support.BatchNames.Jobs.SCHEDULED_CHAINED_FORECAST_JOB;
+import static org.example.todayup.worker.batch.support.BatchNames.Jobs.SCHEDULED_ULTRA_SHORT_FORECAST_JOB;
 import static org.example.todayup.worker.batch.support.BatchNames.Jobs.STARTUP_CHAINED_FORECAST_JOB;
 
 import java.time.LocalDateTime;
@@ -27,15 +28,18 @@ public class ChainedForecastJobScheduler {
     private final JobOperator jobOperator;
     private final Job startupChainedForecastJob;
     private final Job scheduledChainedForecastJob;
+    private final Job scheduledUltraShortForecastJob;
 
     public ChainedForecastJobScheduler(
             JobOperator jobOperator,
             @Qualifier(STARTUP_CHAINED_FORECAST_JOB) Job startupChainedForecastJob,
-            @Qualifier(SCHEDULED_CHAINED_FORECAST_JOB) Job scheduledChainedForecastJob
+            @Qualifier(SCHEDULED_CHAINED_FORECAST_JOB) Job scheduledChainedForecastJob,
+            @Qualifier(SCHEDULED_ULTRA_SHORT_FORECAST_JOB) Job scheduledUltraShortForecastJob
     ) {
         this.jobOperator = jobOperator;
         this.startupChainedForecastJob = startupChainedForecastJob;
         this.scheduledChainedForecastJob = scheduledChainedForecastJob;
+        this.scheduledUltraShortForecastJob = scheduledUltraShortForecastJob;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -63,5 +67,19 @@ public class ChainedForecastJobScheduler {
 
         JobExecution execution = jobOperator.start(scheduledChainedForecastJob, parameters);
         log.info("Scheduled chained forecast job finished with status={}", execution.getStatus());
+    }
+
+    @Scheduled(
+            cron = "${today-up.worker.scheduling.ultra-short-forecast-cron}",
+            zone = "${today-up.worker.scheduling.zone}"
+    )
+    public void runUltraShortForecastJob() throws Exception {
+        JobParameters parameters = new JobParametersBuilder()
+                .addString("scheduledAt", LocalDateTime.now().toString())
+                .addLong("unique", System.currentTimeMillis())
+                .toJobParameters();
+
+        JobExecution execution = jobOperator.start(scheduledUltraShortForecastJob, parameters);
+        log.info("Scheduled ultra short forecast job finished with status={}", execution.getStatus());
     }
 }
