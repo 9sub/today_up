@@ -19,12 +19,6 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
 
     private static final Logger log = LoggerFactory.getLogger(UltraShortForecastWriter.class);
 
-    private static final String DELETE_EXISTING_ULTRA_SHORT_FORECAST = """
-            DELETE FROM forecast
-            WHERE type = 'ULTRA_SHORT'
-              AND grid_id IN (:gridIds)
-            """;
-
     private static final String INSERT_ULTRA_SHORT_FORECAST = """
             INSERT INTO forecast (
                 temperature,
@@ -77,18 +71,13 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
             return;
         }
 
-        jdbcTemplate.update(
-                DELETE_EXISTING_ULTRA_SHORT_FORECAST,
-                new MapSqlParameterSource("gridIds", gridIds)
-        );
-
         if (forecasts.isEmpty()) {
-            log.info("Deleted existing ultra short forecasts for {} grid(s), no new rows to insert.", gridIds.size());
+            log.info("Keep existing ultra short forecasts for {} grid(s), no new rows to insert.", gridIds.size());
             return;
         }
 
         jdbcTemplate.batchUpdate(INSERT_ULTRA_SHORT_FORECAST, toSqlParameterSource(forecasts));
-        log.info("Saved {} ultra short forecast row(s) for {} grid(s).", forecasts.size(), gridIds.size());
+        log.info("Appended {} ultra short forecast row(s) for {} grid(s).", forecasts.size(), gridIds.size());
     }
 
     private MapSqlParameterSource[] toSqlParameterSource(List<UltraShortForecastRow> forecasts) {

@@ -1,6 +1,6 @@
 package org.example.todayup.worker.kma.config;
 
-dfimport io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
