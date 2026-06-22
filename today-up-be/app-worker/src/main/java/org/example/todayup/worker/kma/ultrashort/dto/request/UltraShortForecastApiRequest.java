@@ -23,7 +23,13 @@ public record UltraShortForecastApiRequest (
 
         StringJoiner queryString = new StringJoiner("&");
         queryString.add("authKey="+ encodedServiceKey);
-        queryString.add("tmfc=" + baseDate + baseTime);
+        queryString.add("pageNo=" + pageNo);
+        queryString.add("numOfRows=" + numOfRows);
+        queryString.add("dataType=" + dataType);
+        queryString.add("base_date=" + baseDate);
+        queryString.add("base_time=" + baseTime);
+        queryString.add("nx=" + nx);
+        queryString.add("ny=" + ny);
 
         return queryString.toString();
     }

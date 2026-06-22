@@ -82,4 +82,5 @@ public class ChainedForecastJobScheduler {
         JobExecution execution = jobOperator.start(scheduledUltraShortForecastJob, parameters);
         log.info("Scheduled ultra short forecast job finished with status={}", execution.getStatus());
     }
+
 }

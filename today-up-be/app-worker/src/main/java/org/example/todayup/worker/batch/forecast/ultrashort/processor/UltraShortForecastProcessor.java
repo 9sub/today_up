@@ -1,7 +1,6 @@
 package org.example.todayup.worker.batch.forecast.ultrashort.processor;
 
 
-import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ForecastGrid;
 import org.example.todayup.worker.batch.forecast.support.ForecastApiTime;
 import org.example.todayup.worker.batch.forecast.support.ForecastApiTimeUtil;
@@ -48,7 +47,8 @@ public class UltraShortForecastProcessor implements ItemProcessor<ForecastGrid, 
 
     @Override
     public UltraShortForecastBatchItem process(ForecastGrid grid){
-        if(kmaApiProperties.key() == null || kmaApiProperties.key().isBlank()){
+        String apiKey = kmaApiProperties.ultraKeyOrDefault();
+        if(apiKey == null || apiKey.isBlank()){
             log.warn("Skip KMA ultra short forecast call because kma.api.key is blank. gridId={}", grid.id());
             return UltraShortForecastBatchItem.empty(grid);
         }
@@ -56,7 +56,7 @@ public class UltraShortForecastProcessor implements ItemProcessor<ForecastGrid, 
         ForecastApiTime apiTime = ForecastApiTimeUtil.getUltraShortBaseTime(LocalDateTime.now());
 
         UltraShortForecastApiRequest request = new UltraShortForecastApiRequest(
-                kmaApiProperties.key(),
+                apiKey,
                 1,
                 kmaApiProperties.ultraRows(),
                 "JSON",
@@ -135,16 +135,13 @@ public class UltraShortForecastProcessor implements ItemProcessor<ForecastGrid, 
         return new UltraShortForecastRow(
                 gridId,
                 forecastDateTime,
-                ForecastType.ULTRA_SHORT,
                 forecastValueMapper.parseDouble(values.get("T1H"), 0.0),
                 precipitation,
                 forecastValueMapper.mapSky(values.getOrDefault("SKY", "4")),
                 forecastValueMapper.parseDouble(values.get("REH"), 0.0),
                 forecastValueMapper.mapPrecipitationType(values.getOrDefault("PTY", "0")),
                 forecastValueMapper.mapWindDirection(values.getOrDefault("VEC", "0")),
-                forecastValueMapper.parseDouble(values.get("WSD"), 0.0),
-                0.0,
-                "적설없음"
+                forecastValueMapper.parseDouble(values.get("WSD"), 0.0)
         );
     }
 

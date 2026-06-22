@@ -8,7 +8,6 @@ import static org.example.todayup.worker.batch.support.BatchNames.Steps.SCHEDULE
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.SCHEDULED_ULTRA_SHORT_FORECAST_STEP;
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.STARTUP_MOUNTAIN_FORECAST_STEP;
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.STARTUP_SHORT_FORECAST_STEP;
-import static org.example.todayup.worker.batch.support.BatchNames.Steps.STARTUP_ULTRA_SHORT_FORECAST_STEP;
 
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -30,12 +29,10 @@ public class ChainedForecastJobConfig {
     @Bean(name = STARTUP_CHAINED_FORECAST_JOB)
     public Job startupChainedForecastJob(
             @Qualifier(STARTUP_SHORT_FORECAST_STEP) Step startupShortForecastStep,
-            @Qualifier(STARTUP_ULTRA_SHORT_FORECAST_STEP) Step startupUltraShortForecastStep,
             @Qualifier(STARTUP_MOUNTAIN_FORECAST_STEP) Step startupMountainForecastStep
     ) {
         return new JobBuilder(STARTUP_CHAINED_FORECAST_JOB, jobRepository)
                 .start(startupShortForecastStep)
-                .next(startupUltraShortForecastStep)
                 .next(startupMountainForecastStep)
                 .build();
     }

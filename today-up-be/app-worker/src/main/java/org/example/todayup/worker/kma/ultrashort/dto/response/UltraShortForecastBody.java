@@ -6,7 +6,7 @@ import java.util.List;
 
 public record UltraShortForecastBody(
         @JsonProperty("dataType") String dataType,
-        @JsonProperty("item") UltraShortForecastItems items,
+        @JsonProperty("items") UltraShortForecastItems items,
         @JsonProperty("pageNo") int pageNo,
         @JsonProperty("numOfRows") int numOfRows,
         @JsonProperty("totalCount") int totalCount

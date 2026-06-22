@@ -32,6 +32,9 @@ public class ForecastService {
 
     @Transactional(readOnly = true)
     public List<ForecastResponse> getForecasts(Integer gridId, ForecastType type) {
+        if (type == ForecastType.MOUNTAIN) {
+            return List.of();
+        }
         return forecastJpaRepository.findAllByGridEntityIdAndTypeOrderByDateTimeAsc(gridId, type)
                 .stream()
                 .map(this::toForecastResponse)
@@ -46,7 +49,7 @@ public class ForecastService {
         if (grid == null) {
             return List.of();
         }
-        return getForecasts(grid.getId(), ForecastType.ULTRA_SHORT);
+        return getForecasts(grid.getId(), ForecastType.SHORT);
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +66,7 @@ public class ForecastService {
 
         List<ForecastEntity> forecasts = gridIds.isEmpty()
                 ? List.of()
-                : forecastJpaRepository.findAllByGridEntityIdInAndTypeOrderByDateTimeAsc(gridIds, ForecastType.ULTRA_SHORT);
+                : forecastJpaRepository.findAllByGridEntityIdInAndTypeOrderByDateTimeAsc(gridIds, ForecastType.SHORT);
         List<ForecastEntity> orderedForecasts = forecasts.stream()
                 .sorted(Comparator.comparing(ForecastEntity::getDateTime))
                 .toList();
@@ -130,7 +133,7 @@ public class ForecastService {
         if (forecasts.isEmpty()) {
             return "저장된 예보 데이터가 없습니다.";
         }
-        return "저장된 초단기 예보 기준 산행 정보를 확인하세요.";
+        return "저장된 단기 예보 기준 산행 정보를 확인하세요.";
     }
 
     private String createHikingActivity(ForecastEntity forecast) {

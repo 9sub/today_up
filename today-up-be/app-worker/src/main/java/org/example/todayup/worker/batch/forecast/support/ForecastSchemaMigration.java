@@ -22,7 +22,7 @@ public class ForecastSchemaMigration implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             jdbcTemplate.execute("ALTER TABLE forecast MODIFY COLUMN type VARCHAR(20) NOT NULL");
-            log.info("Ensured forecast.type column can store migrated forecast types.");
+            log.info("Ensured forecast.type column can store SHORT and MOUNTAIN forecast types.");
         } catch (RuntimeException exception) {
             log.warn("Skip forecast.type schema migration. reason={}", exception.getMessage());
         }

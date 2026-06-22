@@ -7,6 +7,11 @@ import static org.example.todayup.worker.batch.support.BatchNames.Steps.STARTUP_
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.STARTUP_SHORT_FORECAST_STEP;
 import static org.example.todayup.worker.batch.support.BatchNames.Steps.STARTUP_ULTRA_SHORT_FORECAST_STEP;
 
+import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastBatchItem;
+import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastTarget;
+import org.example.todayup.worker.batch.forecast.mountain.processor.MountainForecastProcessor;
+import org.example.todayup.worker.batch.forecast.mountain.reader.MountainForecastReader;
+import org.example.todayup.worker.batch.forecast.mountain.writer.MountainForecastWriter;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ForecastGrid;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ShortForecastBatchItem;
 import org.example.todayup.worker.batch.forecast.shortterm.processor.ShortForecastProcessor;
@@ -16,13 +21,10 @@ import org.example.todayup.worker.batch.forecast.ultrashort.dto.UltraShortForeca
 import org.example.todayup.worker.batch.forecast.ultrashort.processor.UltraShortForecastProcessor;
 import org.example.todayup.worker.batch.forecast.ultrashort.reader.UltraShortForecastReader;
 import org.example.todayup.worker.batch.forecast.ultrashort.writer.UltraShortForecastWriter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.configuration.annotation.JobScope;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.core.step.Step;
-import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -30,9 +32,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Configuration
 public class ForecastStepConfig {
 
-    private static final Logger log = LoggerFactory.getLogger(ForecastStepConfig.class);
     private static final int SHORT_FORECAST_CHUNK_SIZE = 20;
     private static final int ULTRA_SHORT_FORECAST_CHUNK_SIZE = 20;
+    private static final int MOUNTAIN_FORECAST_CHUNK_SIZE = 10;
 
     private final JobRepository jobRepository;
     private final PlatformTransactionManager transactionManager;
@@ -42,6 +44,9 @@ public class ForecastStepConfig {
     private final UltraShortForecastReader ultraShortForecastReader;
     private final UltraShortForecastProcessor ultraShortForecastProcessor;
     private final UltraShortForecastWriter ultraShortForecastWriter;
+    private final MountainForecastReader mountainForecastReader;
+    private final MountainForecastProcessor mountainForecastProcessor;
+    private final MountainForecastWriter mountainForecastWriter;
 
     public ForecastStepConfig(
             JobRepository jobRepository,
@@ -51,7 +56,10 @@ public class ForecastStepConfig {
             ShortForecastWriter shortForecastWriter,
             UltraShortForecastReader ultraShortForecastReader,
             UltraShortForecastProcessor ultraShortForecastProcessor,
-            UltraShortForecastWriter ultraShortForecastWriter
+            UltraShortForecastWriter ultraShortForecastWriter,
+            MountainForecastReader mountainForecastReader,
+            MountainForecastProcessor mountainForecastProcessor,
+            MountainForecastWriter mountainForecastWriter
     ) {
         this.jobRepository = jobRepository;
         this.transactionManager = transactionManager;
@@ -61,6 +69,9 @@ public class ForecastStepConfig {
         this.ultraShortForecastReader = ultraShortForecastReader;
         this.ultraShortForecastProcessor = ultraShortForecastProcessor;
         this.ultraShortForecastWriter = ultraShortForecastWriter;
+        this.mountainForecastReader = mountainForecastReader;
+        this.mountainForecastProcessor = mountainForecastProcessor;
+        this.mountainForecastWriter = mountainForecastWriter;
     }
 
     @Bean(name = STARTUP_SHORT_FORECAST_STEP)
@@ -88,22 +99,15 @@ public class ForecastStepConfig {
     }
 
     @Bean(name = STARTUP_MOUNTAIN_FORECAST_STEP)
+    @JobScope
     public Step startupMountainForecastStep() {
-        return placeholderStep(STARTUP_MOUNTAIN_FORECAST_STEP);
+        return mountainForecastStep(STARTUP_MOUNTAIN_FORECAST_STEP);
     }
 
     @Bean(name = SCHEDULED_MOUNTAIN_FORECAST_STEP)
+    @JobScope
     public Step scheduledMountainForecastStep() {
-        return placeholderStep(SCHEDULED_MOUNTAIN_FORECAST_STEP);
-    }
-
-    private Step placeholderStep(String stepName) {
-        return new StepBuilder(stepName, jobRepository)
-                .tasklet((contribution, chunkContext) -> {
-                    log.info("Skipping {} until forecast migration is implemented.", stepName);
-                    return RepeatStatus.FINISHED;
-                }, transactionManager)
-                .build();
+        return mountainForecastStep(SCHEDULED_MOUNTAIN_FORECAST_STEP);
     }
 
     private Step shortForecastStep(String stepName) {
@@ -125,4 +129,15 @@ public class ForecastStepConfig {
                 .writer(ultraShortForecastWriter)
                 .build();
     }
+
+    private Step mountainForecastStep(String stepName) {
+        return new StepBuilder(stepName, jobRepository)
+                .<MountainForecastTarget, MountainForecastBatchItem>chunk(MOUNTAIN_FORECAST_CHUNK_SIZE)
+                .transactionManager(transactionManager)
+                .reader(mountainForecastReader)
+                .processor(mountainForecastProcessor)
+                .writer(mountainForecastWriter)
+                .build();
+    }
+
 }

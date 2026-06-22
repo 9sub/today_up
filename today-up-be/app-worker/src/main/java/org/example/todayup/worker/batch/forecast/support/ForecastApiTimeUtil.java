@@ -1,6 +1,5 @@
 package org.example.todayup.worker.batch.forecast.support;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -25,4 +24,39 @@ public final class ForecastApiTimeUtil {
         );
     }
 
+    public static ForecastApiTime getShortBaseTime(LocalDateTime now) {
+        LocalDateTime availableDateTime = now.minusMinutes(20)
+                .withMinute(0)
+                .withSecond(0)
+                .withNano(0);
+
+        int hour = availableDateTime.getHour();
+        int baseHour;
+        if (hour < 2) {
+            availableDateTime = availableDateTime.minusDays(1);
+            baseHour = 23;
+        } else if (hour < 5) {
+            baseHour = 2;
+        } else if (hour < 8) {
+            baseHour = 5;
+        } else if (hour < 11) {
+            baseHour = 8;
+        } else if (hour < 14) {
+            baseHour = 11;
+        } else if (hour < 17) {
+            baseHour = 14;
+        } else if (hour < 20) {
+            baseHour = 17;
+        } else if (hour < 23) {
+            baseHour = 20;
+        } else {
+            baseHour = 23;
+        }
+
+        LocalDateTime baseDateTime = availableDateTime.withHour(baseHour);
+        return new ForecastApiTime(
+                baseDateTime.format(DATE_FORMATTER),
+                baseDateTime.format(TIME_FORMATTER)
+        );
+    }
 }

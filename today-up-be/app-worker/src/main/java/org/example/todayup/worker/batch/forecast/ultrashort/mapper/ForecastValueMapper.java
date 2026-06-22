@@ -30,6 +30,22 @@ public class ForecastValueMapper {
         };
     }
 
+    public PrecipitationType derivePrecipitationType(String precipitation, String snowAccumulation) {
+        boolean hasRain = precipitation != null && !precipitation.isBlank() && !"강수없음".equals(precipitation.trim());
+        boolean hasSnow = snowAccumulation != null && !snowAccumulation.isBlank() && !"적설없음".equals(snowAccumulation.trim());
+
+        if (hasRain && hasSnow) {
+            return PrecipitationType.SLEET;
+        }
+        if (hasSnow) {
+            return PrecipitationType.SNOW;
+        }
+        if (hasRain) {
+            return PrecipitationType.RAIN;
+        }
+        return PrecipitationType.NONE;
+    }
+
     public WindDirection mapWindDirection(String rawDegree) {
         double degree = parseDouble(rawDegree, 0.0);
 
