@@ -17,6 +17,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.forecast.domain.Sky;
@@ -61,7 +63,8 @@ public class ForecastEntity {
     private LocalDateTime dateTime;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
     private ForecastType type;
 
     @Column(name = "precipitation_probability")
