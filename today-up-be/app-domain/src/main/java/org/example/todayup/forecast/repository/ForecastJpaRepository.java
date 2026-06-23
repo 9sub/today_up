@@ -11,4 +11,6 @@ public interface ForecastJpaRepository extends JpaRepository<ForecastEntity, Lon
     List<ForecastEntity> findAllByGridEntityIdAndTypeOrderByDateTimeAsc(Integer gridId, ForecastType type);
 
     List<ForecastEntity> findAllByGridEntityIdInAndTypeOrderByDateTimeAsc(Collection<Integer> gridIds, ForecastType type);
+
+    List<ForecastEntity> findTop24ByGridEntityIdAndTypeOrderByDateTimeAsc(Integer gridId, ForecastType type);
 }

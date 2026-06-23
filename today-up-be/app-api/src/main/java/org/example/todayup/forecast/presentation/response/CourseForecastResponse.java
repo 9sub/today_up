@@ -1,5 +1,9 @@
 package org.example.todayup.forecast.presentation.response;
 
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
 public record CourseForecastResponse(
         ForecastCardResponse startCard,
         ForecastCardResponse arrivalCard,
@@ -7,6 +11,17 @@ public record CourseForecastResponse(
         ForecastCardResponse descentCard,
         int courseAltitude,
         String recommendComment,
-        String adjustedRecommendComment
+        String adjustedRecommendComment,
+        Long mountainId,
+        String mountainName,
+        Long courseId,
+        String courseName,
+        LocalDateTime startDateTime,
+        LocalDateTime arrivalDateTime,
+        LocalDateTime descentDateTime,
+        LocalTime sunrise,
+        LocalTime sunset,
+        boolean altitudeCorrectionApplied,
+        List<ForecastResponse> hourlyForecasts
 ) {
 }

@@ -1,23 +1,41 @@
 package org.example.todayup.forecast.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.example.todayup.exception.TodayUpException;
 import org.example.todayup.forecast.domain.ForecastType;
+import org.example.todayup.forecast.domain.PrecipitationType;
+import org.example.todayup.forecast.entity.DailyTemperatureEntity;
 import org.example.todayup.forecast.entity.ForecastEntity;
+import org.example.todayup.forecast.presentation.response.CourseCardSummaryResponse;
+import org.example.todayup.forecast.presentation.response.CourseOptionResponse;
 import org.example.todayup.forecast.presentation.response.CourseForecastResponse;
 import org.example.todayup.forecast.presentation.response.ForecastCardResponse;
 import org.example.todayup.forecast.presentation.response.ForecastResponse;
+import org.example.todayup.forecast.presentation.response.MountainCardResponse;
+import org.example.todayup.forecast.presentation.response.SearchDateOptionResponse;
+import org.example.todayup.forecast.presentation.response.WeatherMetricResponse;
+import org.example.todayup.forecast.repository.DailyTemperatureJpaRepository;
 import org.example.todayup.forecast.repository.ForecastJpaRepository;
 import org.example.todayup.grid.entity.GridEntity;
+import org.example.todayup.image.entity.ImageEntity;
 import org.example.todayup.mountain.entity.CourseEntity;
 import org.example.todayup.mountain.entity.CoursePointEntity;
 import org.example.todayup.mountain.entity.MountainEntity;
+import org.example.todayup.mountain.entity.SunTimeEntity;
 import org.example.todayup.mountain.exception.MountainExceptionCode;
 import org.example.todayup.mountain.repository.CourseJpaRepository;
 import org.example.todayup.mountain.repository.CoursePointJpaRepository;
 import org.example.todayup.mountain.repository.MountainJpaRepository;
+import org.example.todayup.mountain.repository.SunTimeJpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,10 +43,16 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ForecastService {
 
+    private static final double STANDARD_TEMPERATURE_LAPSE_RATE = 0.0065;
+    private static final double DEACON_EXPONENT = 0.14;
+    private static final double STANDARD_WIND_MEASUREMENT_HEIGHT = 10.0;
+
     private final ForecastJpaRepository forecastJpaRepository;
+    private final DailyTemperatureJpaRepository dailyTemperatureJpaRepository;
     private final MountainJpaRepository mountainJpaRepository;
     private final CourseJpaRepository courseJpaRepository;
     private final CoursePointJpaRepository coursePointJpaRepository;
+    private final SunTimeJpaRepository sunTimeJpaRepository;
 
     @Transactional(readOnly = true)
     public List<ForecastResponse> getForecasts(Integer gridId, ForecastType type) {
@@ -53,32 +77,115 @@ public class ForecastService {
     }
 
     @Transactional(readOnly = true)
-    public CourseForecastResponse getCourseForecast(Long courseId) {
+    public List<MountainCardResponse> getMountainCards() {
+        return mountainJpaRepository.findAllByOrderByNameAsc().stream()
+                .map(this::toMountainCard)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseOptionResponse> getCourseOptions(Long mountainId) {
+        if (!mountainJpaRepository.existsById(mountainId)) {
+            throw new TodayUpException(MountainExceptionCode.MOUNTAIN_NOT_FOUND);
+        }
+        return courseJpaRepository.findAllByMountainEntityIdOrderByNameAsc(mountainId)
+                .stream()
+                .map(course -> new CourseOptionResponse(course.getId(), course.getName()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CourseCardSummaryResponse getCourseCardSummary(Long courseId, LocalDate date) {
         CourseEntity course = courseJpaRepository.findById(courseId)
                 .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
-        List<Integer> gridIds = coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(courseId)
-                .stream()
-                .map(CoursePointEntity::getGridEntity)
-                .filter(grid -> grid != null)
+        MountainEntity mountain = course.getMountainEntity();
+        SunTimeEntity sunTime = findSunTime(mountain, date == null ? LocalDate.now() : date).orElse(null);
+
+        return new CourseCardSummaryResponse(
+                mountain.getId(),
+                mountain.getName(),
+                getImageUrl(mountain.getImageEntity()),
+                course.getId(),
+                course.getName(),
+                getImageUrl(course.getImageEntity()),
+                course.getTotalDistance(),
+                course.getTotalDuration(),
+                sunTime == null ? null : sunTime.getSunrise(),
+                sunTime == null ? null : sunTime.getSunset()
+        );
+    }
+
+    public List<SearchDateOptionResponse> getSearchDateOptions(LocalDate baseDate) {
+        LocalDate startDate = baseDate == null ? LocalDate.now() : baseDate;
+        return List.of(
+                new SearchDateOptionResponse(startDate, "오늘"),
+                new SearchDateOptionResponse(startDate.plusDays(1), "내일"),
+                new SearchDateOptionResponse(startDate.plusDays(2), "모레"),
+                new SearchDateOptionResponse(startDate.plusDays(3), "3일 후")
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public CourseForecastResponse getCourseForecast(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+        CourseEntity course = courseJpaRepository.findById(courseId)
+                .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
+        MountainEntity mountain = course.getMountainEntity();
+        LocalDateTime startAt = normalizeStartDateTime(startDateTime);
+        LocalDateTime arrivalAt = startAt.plusMinutes(Math.round(course.getTotalDuration() * 60.0));
+        LocalDateTime descentAt = arrivalAt;
+
+        List<CoursePointEntity> coursePoints = coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(courseId);
+        GridEntity surfaceGrid = findSurfaceGrid(coursePoints, mountain);
+        GridEntity summitGrid = findSummitGrid(coursePoints, mountain);
+        List<Integer> gridIds = Stream.of(surfaceGrid, summitGrid)
+                .filter(Objects::nonNull)
                 .map(GridEntity::getId)
                 .distinct()
                 .toList();
 
-        List<ForecastEntity> forecasts = gridIds.isEmpty()
+        List<ForecastEntity> allForecasts = gridIds.isEmpty()
                 ? List.of()
                 : forecastJpaRepository.findAllByGridEntityIdInAndTypeOrderByDateTimeAsc(gridIds, ForecastType.SHORT);
-        List<ForecastEntity> orderedForecasts = forecasts.stream()
+
+        List<ForecastEntity> surfaceForecasts = filterByGrid(allForecasts, surfaceGrid);
+        List<ForecastEntity> summitForecasts = filterByGrid(allForecasts, summitGrid);
+        List<ForecastEntity> orderedForecasts = allForecasts.stream()
                 .sorted(Comparator.comparing(ForecastEntity::getDateTime))
                 .toList();
+        List<ForecastResponse> hourlyForecasts = surfaceForecasts.stream()
+                .filter(forecast -> !forecast.getDateTime().isBefore(startAt))
+                .filter(forecast -> !forecast.getDateTime().isAfter(descentAt.plusHours(1)))
+                .map(this::toForecastResponse)
+                .toList();
+
+        ForecastEntity startForecast = findForecastAtOrAfter(surfaceForecasts, startAt);
+        ForecastEntity arrivalForecast = findForecastAtOrAfter(summitForecasts, arrivalAt);
+        ForecastEntity descentForecast = findForecastAtOrAfter(surfaceForecasts, descentAt);
+        SunTimeEntity sunTime = findSunTime(mountain, startAt.toLocalDate()).orElse(null);
+        DailyTemperatureEntity dailyTemperature = findDailyTemperature(surfaceGrid, startAt.toLocalDate()).orElse(null);
+        AltitudeAdjustment arrivalAdjustment = altitudeCorrection
+                ? createAltitudeAdjustment(arrivalForecast, course.getAltitude())
+                : AltitudeAdjustment.none();
 
         return new CourseForecastResponse(
-                toForecastCard("출발", getOrNull(orderedForecasts, 0)),
-                toForecastCard("도착", getOrNull(orderedForecasts, 1)),
-                toForecastCard("보정 도착", getOrNull(orderedForecasts, 1)),
-                toForecastCard("하산", getOrNull(orderedForecasts, 2)),
+                toForecastCard("출발", startForecast, sunTime, dailyTemperature, AltitudeAdjustment.none()),
+                toForecastCard("정상", arrivalForecast, sunTime, dailyTemperature, AltitudeAdjustment.none()),
+                toForecastCard("고도 보정 정상", arrivalForecast, sunTime, dailyTemperature, arrivalAdjustment),
+                toForecastCard("하산", descentForecast, sunTime, dailyTemperature, AltitudeAdjustment.none()),
                 course.getAltitude(),
                 createRecommendComment(orderedForecasts),
-                createRecommendComment(orderedForecasts)
+                createAdjustedRecommendComment(arrivalForecast, arrivalAdjustment),
+                mountain.getId(),
+                mountain.getName(),
+                course.getId(),
+                course.getName(),
+                startAt,
+                arrivalAt,
+                descentAt,
+                sunTime == null ? null : sunTime.getSunrise(),
+                sunTime == null ? null : sunTime.getSunset(),
+                altitudeCorrection,
+                hourlyForecasts
         );
     }
 
@@ -95,52 +202,157 @@ public class ForecastService {
         );
     }
 
-    private ForecastCardResponse toForecastCard(String title, ForecastEntity forecast) {
+    private MountainCardResponse toMountainCard(MountainEntity mountain) {
+        GridEntity grid = mountain.getGridEntity();
+        ForecastEntity forecast = grid == null
+                ? null
+                : forecastJpaRepository.findTop24ByGridEntityIdAndTypeOrderByDateTimeAsc(grid.getId(), ForecastType.SHORT)
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        WeatherMetricResponse weatherMetric = forecast == null
+                ? null
+                : new WeatherMetricResponse(
+                forecast.getPrecipitationType(),
+                forecast.getSky(),
+                forecast.getTemperature(),
+                applyTemperatureLapseRate(forecast.getTemperature(), mountain.getAltitude())
+        );
+        return new MountainCardResponse(
+                mountain.getId(),
+                mountain.getName(),
+                getImageUrl(mountain.getImageEntity()),
+                mountain.getDescription(),
+                weatherMetric
+        );
+    }
+
+    private ForecastCardResponse toForecastCard(
+            String title,
+            ForecastEntity forecast,
+            SunTimeEntity sunTime,
+            DailyTemperatureEntity dailyTemperature,
+            AltitudeAdjustment altitudeAdjustment
+    ) {
         if (forecast == null) {
             return null;
         }
 
-        double apparentTemperature = forecast.getTemperature() - 1.0;
+        double displayTemperature = altitudeAdjustment.hasValue()
+                ? altitudeAdjustment.temperature()
+                : forecast.getTemperature();
+        double displayWindSpeed = altitudeAdjustment.hasValue()
+                ? altitudeAdjustment.windSpeed()
+                : forecast.getWindSpeed();
+        double apparentTemperature = calculateApparentTemperature(displayTemperature, displayWindSpeed, forecast.getHumidity());
         return new ForecastCardResponse(
                 title,
                 forecast.getDateTime(),
-                createHikingActivity(forecast),
-                forecast.getTemperature(),
+                createHikingActivity(forecast, displayTemperature, displayWindSpeed),
+                displayTemperature,
                 apparentTemperature,
-                "현재 저장된 예보 기준 기온입니다.",
+                createTemperatureDescription(displayTemperature),
                 forecast.getPrecipitation(),
                 createProbabilityDescription(forecast),
                 forecast.getPrecipitationType(),
                 forecast.getSky(),
                 forecast.getSky().description(),
-                forecast.getWindSpeed(),
-                createWindSpeedDescription(forecast.getWindSpeed()),
+                displayWindSpeed,
+                createWindSpeedDescription(displayWindSpeed),
                 forecast.getHumidity(),
                 createHumidityDescription(forecast.getHumidity()),
-                forecast.getTemperature(),
-                forecast.getTemperature()
+                dailyTemperature == null ? forecast.getTemperature() : dailyTemperature.getHighestTemperature(),
+                dailyTemperature == null ? forecast.getTemperature() : dailyTemperature.getLowestTemperature(),
+                forecast.getWindDir().description(),
+                sunTime == null ? null : sunTime.getSunrise(),
+                sunTime == null ? null : sunTime.getSunset(),
+                altitudeAdjustment.hasValue() ? altitudeAdjustment.temperature() : null,
+                altitudeAdjustment.hasValue() ? altitudeAdjustment.windSpeed() : null
         );
     }
 
-    private ForecastEntity getOrNull(List<ForecastEntity> forecasts, int index) {
-        if (index >= forecasts.size()) {
+    private LocalDateTime normalizeStartDateTime(LocalDateTime startDateTime) {
+        LocalDateTime target = startDateTime == null ? LocalDateTime.now() : startDateTime;
+        return target.truncatedTo(ChronoUnit.HOURS);
+    }
+
+    private GridEntity findSurfaceGrid(List<CoursePointEntity> points, MountainEntity mountain) {
+        return points.stream()
+                .map(CoursePointEntity::getGridEntity)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(mountain.getGridEntity());
+    }
+
+    private GridEntity findSummitGrid(List<CoursePointEntity> points, MountainEntity mountain) {
+        if (mountain.getGridEntity() != null) {
+            return mountain.getGridEntity();
+        }
+        return points.stream()
+                .map(CoursePointEntity::getGridEntity)
+                .filter(Objects::nonNull)
+                .reduce((previous, current) -> current)
+                .orElse(null);
+    }
+
+    private List<ForecastEntity> filterByGrid(List<ForecastEntity> forecasts, GridEntity grid) {
+        if (grid == null) {
+            return List.of();
+        }
+        return forecasts.stream()
+                .filter(forecast -> forecast.getGridEntity() != null)
+                .filter(forecast -> grid.getId().equals(forecast.getGridEntity().getId()))
+                .sorted(Comparator.comparing(ForecastEntity::getDateTime))
+                .toList();
+    }
+
+    private ForecastEntity findForecastAtOrAfter(List<ForecastEntity> forecasts, LocalDateTime targetDateTime) {
+        if (forecasts.isEmpty()) {
             return null;
         }
-        return forecasts.get(index);
+        return forecasts.stream()
+                .filter(forecast -> !forecast.getDateTime().isBefore(targetDateTime))
+                .findFirst()
+                .orElse(forecasts.get(forecasts.size() - 1));
     }
 
     private String createRecommendComment(List<ForecastEntity> forecasts) {
         if (forecasts.isEmpty()) {
             return "저장된 예보 데이터가 없습니다.";
         }
-        return "저장된 단기 예보 기준 산행 정보를 확인하세요.";
+        boolean hasRain = forecasts.stream().anyMatch(forecast -> forecast.getPrecipitationType() != PrecipitationType.NONE);
+        boolean hasStrongWind = forecasts.stream().anyMatch(forecast -> forecast.getWindSpeed() >= 8.0);
+        if (hasRain && hasStrongWind) {
+            return "비와 강한 바람이 예상됩니다. 산행 일정을 보수적으로 잡아주세요.";
+        }
+        if (hasRain) {
+            return "강수 예보가 있습니다. 방수 장비와 미끄럼 대비가 필요합니다.";
+        }
+        if (hasStrongWind) {
+            return "바람이 강한 시간대가 있습니다. 능선 구간에서 주의하세요.";
+        }
+        return "저장된 단기 예보 기준으로 산행 가능한 날씨입니다.";
     }
 
-    private String createHikingActivity(ForecastEntity forecast) {
-        if (forecast.getPrecipitationType().code() > 0 || forecast.getWindSpeed() >= 8.0) {
+    private String createAdjustedRecommendComment(ForecastEntity forecast, AltitudeAdjustment altitudeAdjustment) {
+        if (forecast == null) {
+            return "정상 기준 예보 데이터가 없습니다.";
+        }
+        if (!altitudeAdjustment.hasValue()) {
+            return createRecommendComment(List.of(forecast));
+        }
+        if (altitudeAdjustment.temperature() <= 0.0 || altitudeAdjustment.windSpeed() >= 8.0) {
+            return "고도 보정 기준 정상 체감 조건이 좋지 않습니다. 보온과 방풍 장비를 준비하세요.";
+        }
+        return "고도 보정 기준 정상 날씨도 산행 가능한 범위입니다.";
+    }
+
+    private String createHikingActivity(ForecastEntity forecast, double temperature, double windSpeed) {
+        if (forecast.getPrecipitationType().code() > 0 || windSpeed >= 8.0 || temperature <= -5.0) {
             return "나쁨";
         }
-        if (forecast.getWindSpeed() >= 4.0 || forecast.getHumidity() >= 85.0) {
+        if (windSpeed >= 4.0 || forecast.getHumidity() >= 85.0 || temperature <= 5.0 || temperature >= 30.0) {
             return "보통";
         }
         return "좋음";
@@ -171,5 +383,87 @@ public class ForecastService {
             return "건조함";
         }
         return "쾌적한 습도";
+    }
+
+    private String createTemperatureDescription(double temperature) {
+        if (temperature <= 0.0) {
+            return "기온이 낮아 보온 장비가 필요합니다.";
+        }
+        if (temperature >= 30.0) {
+            return "기온이 높아 탈수와 온열 질환에 주의하세요.";
+        }
+        return "산행하기 무난한 기온입니다.";
+    }
+
+    private double calculateApparentTemperature(double temperature, double windSpeed, double humidity) {
+        double windChill = 13.12
+                + 0.6215 * temperature
+                - 11.37 * Math.pow(Math.max(windSpeed * 3.6, 0.1), 0.16)
+                + 0.3965 * temperature * Math.pow(Math.max(windSpeed * 3.6, 0.1), 0.16);
+        if (temperature <= 10.0 && windSpeed > 1.3) {
+            return roundOneDecimal(windChill);
+        }
+        if (temperature >= 27.0 && humidity >= 40.0) {
+            return roundOneDecimal(temperature + (humidity - 40.0) * 0.04);
+        }
+        return roundOneDecimal(temperature - Math.min(windSpeed * 0.2, 2.0));
+    }
+
+    private Optional<SunTimeEntity> findSunTime(MountainEntity mountain, LocalDate date) {
+        if (mountain == null || mountain.getId() == null) {
+            return Optional.empty();
+        }
+        return sunTimeJpaRepository.findFirstByMountainEntityIdAndDate(mountain.getId(), date);
+    }
+
+    private Optional<DailyTemperatureEntity> findDailyTemperature(GridEntity grid, LocalDate date) {
+        if (grid == null || grid.getId() == null) {
+            return Optional.empty();
+        }
+        return dailyTemperatureJpaRepository.findFirstByGridEntityIdAndDate(grid.getId(), date);
+    }
+
+    private AltitudeAdjustment createAltitudeAdjustment(ForecastEntity forecast, int targetAltitude) {
+        if (forecast == null) {
+            return AltitudeAdjustment.none();
+        }
+        return new AltitudeAdjustment(
+                applyTemperatureLapseRate(forecast.getTemperature(), targetAltitude),
+                applyDeaconWindProfile(forecast.getWindSpeed(), targetAltitude)
+        );
+    }
+
+    private double applyTemperatureLapseRate(double baseTemperature, int targetAltitude) {
+        return roundOneDecimal(baseTemperature - (STANDARD_TEMPERATURE_LAPSE_RATE * Math.max(targetAltitude, 0)));
+    }
+
+    private double applyDeaconWindProfile(double baseWindSpeed, int targetAltitude) {
+        double targetHeight = Math.max(STANDARD_WIND_MEASUREMENT_HEIGHT, targetAltitude);
+        return roundOneDecimal(baseWindSpeed * Math.pow(targetHeight / STANDARD_WIND_MEASUREMENT_HEIGHT, DEACON_EXPONENT));
+    }
+
+    private double roundOneDecimal(double value) {
+        return Math.round(value * 10.0) / 10.0;
+    }
+
+    private String getImageUrl(ImageEntity image) {
+        if (image == null) {
+            return null;
+        }
+        return image.getImageUrl();
+    }
+
+    private record AltitudeAdjustment(
+            Double temperature,
+            Double windSpeed
+    ) {
+
+        private static AltitudeAdjustment none() {
+            return new AltitudeAdjustment(null, null);
+        }
+
+        private boolean hasValue() {
+            return temperature != null && windSpeed != null;
+        }
     }
 }

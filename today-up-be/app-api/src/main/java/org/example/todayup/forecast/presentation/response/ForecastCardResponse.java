@@ -1,6 +1,7 @@
 package org.example.todayup.forecast.presentation.response;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.forecast.domain.Sky;
 
@@ -21,6 +22,11 @@ public record ForecastCardResponse(
         double humidity,
         String humidityDescription,
         double highestTemperature,
-        double lowestTemperature
+        double lowestTemperature,
+        String windDirection,
+        LocalTime sunrise,
+        LocalTime sunset,
+        Double theoreticalTemperature,
+        Double theoreticalWindSpeed
 ) {
 }
