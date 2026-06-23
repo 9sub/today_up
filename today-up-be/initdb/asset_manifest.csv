@@ -1,0 +1,94 @@
+kind,id,mountain,course_name,url
+mountain,9,가야산,,/storage/mountain/가야산.jpeg
+mountain,7,계룡산,,/storage/mountain/계룡산.jpeg
+mountain,10,내장산,,/storage/mountain/내장산.jpeg
+mountain,5,덕유산,,/storage/mountain/덕유산.jpeg
+mountain,11,무등산,,/storage/mountain/무등산.jpeg
+mountain,12,북한산,,/storage/mountain/북한산.jpeg
+mountain,1,설악산,,/storage/mountain/설악산.jpeg
+mountain,13,소백산,,/storage/mountain/소백산.jpeg
+mountain,4,속리산,,/storage/mountain/속리산.jpeg
+mountain,6,오대산,,/storage/mountain/오대산.jpeg
+mountain,14,월악산,,/storage/mountain/월악산.jpeg
+mountain,15,월출산,,/storage/mountain/월출산.jpeg
+mountain,16,주왕산,,/storage/mountain/주왕산.jpeg
+mountain,3,지리산,,/storage/mountain/지리산.jpeg
+mountain,8,치악산,,/storage/mountain/치악산.jpeg
+mountain,17,태백산,,/storage/mountain/태백산.jpeg
+mountain,2,한라산,,/storage/mountain/한라산.jpeg
+course,19,가야산,남산제일봉 1코스,/storage/course/가야산/남산제일봉_1코스_overview.svg
+course,20,가야산,남산제일봉 2코스,/storage/course/가야산/남산제일봉_2코스_overview.svg
+course,21,가야산,만물상 코스,/storage/course/가야산/만물상_코스_overview.svg
+course,22,가야산,용기골 코스,/storage/course/가야산/용기골_코스_overview.svg
+course,23,가야산,해인사 코스,/storage/course/가야산/해인사_코스_overview.svg
+course,24,계룡산,관음봉-삼불봉 갑사 코스,/storage/course/계룡산/관음봉-삼불봉 갑사 코스.svg
+course,25,계룡산,관음봉-삼불봉 동학사 코스,/storage/course/계룡산/관음봉-삼불봉 동학사 코스.svg
+course,26,계룡산,동학사-관음봉 코스,/storage/course/계룡산/동학사-관음봉 코스.svg
+course,27,내장산,신선봉 코스,/storage/course/내장산/내장산_신선봉_코스.svg
+course,28,내장산,신선봉-까치봉 코스,/storage/course/내장산/내장산_신선봉-까치봉_코스.svg
+course,29,덕유산,덕유산리조트 코스,/storage/course/덕유산/덕유산리조트 코스.svg
+course,30,덕유산,구천동 코스,/storage/course/덕유산/구천동 코스.svg
+course,31,무등산,수만리 장불재 코스,/storage/course/무등산/무등산_수만리_장불재_코스.svg
+course,32,무등산,원효분소 코스,/storage/course/무등산/무등산_원효분소_코스.svg
+course,33,무등산,증심사 중봉 코스,/storage/course/무등산/무등산_증심사_중봉_코스.svg
+course,34,무등산,증심사 코스,/storage/course/무등산/무등산_증심사_코스.svg
+course,35,북한산,백운대 코스,/storage/course/북한산/북한산_백운대_코스.svg
+course,36,북한산,비봉 코스,/storage/course/북한산/북한산_비봉_코스.svg
+course,37,북한산,영봉 코스,/storage/course/북한산/북한산_영봉_코스.svg
+course,38,북한산,원효봉 코스,/storage/course/북한산/북한산_원효봉_코스.svg
+course,39,북한산,진달래능선 코스,/storage/course/북한산/북한산_진달래능선_코스.svg
+course,40,북한산,보국문 코스,/storage/course/설악산/귀때기청봉-장수대 코스.svg
+course,41,북한산,대남문 코스,/storage/course/설악산/백담사 코스.svg
+course,42,북한산,북한산성 코스,/storage/course/설악산/북설악 성인대 코스.svg
+course,43,북한산,숨은벽 코스,/storage/course/설악산/소공원 코스.svg
+course,44,북한산,의상능선 코스,/storage/course/설악산/소공원-공룡능선 코스.svg
+course,45,북한산,교현-우이령길 코스,/storage/course/설악산/오색 코스.svg
+course,46,설악산,귀때기청봉-장수대 코스,/storage/course/설악산/울산바위 코스.svg
+course,47,설악산,백담사 코스,/storage/course/설악산/토왕성폭포 코스.svg
+course,48,설악산,북설악 성인대 코스,/storage/course/설악산/한계령 코스.svg
+course,49,설악산,소공원 코스,/storage/course/소백산/소백산_삼가동_코스.svg
+course,50,설악산,소공원-공룡능선 코스,/storage/course/소백산/소백산_어의곡_코스.svg
+course,51,설악산,오색 코스,/storage/course/소백산/소백산_죽령_코스.svg
+course,52,설악산,울산바위 코스,/storage/course/소백산/소백산_천동계곡_코스.svg
+course,53,설악산,토왕성폭포 코스,/storage/course/소백산/소백산_초암사_코스.svg
+course,54,설악산,한계령 코스,/storage/course/소백산/소백산_희방사_코스.svg
+course,55,소백산,삼가동 코스,/storage/course/속리산/도화리_코스_overview.svg
+course,56,소백산,어의곡 코스,/storage/course/속리산/법주사_왕복코스_overview.svg
+course,57,소백산,죽령 코스,/storage/course/속리산/세조길_코스_overview.svg
+course,58,소백산,천동계곡 코스,/storage/course/속리산/화북_코스_overview.svg
+course,59,소백산,초암사 코스,/storage/course/속리산/화북-법주사_코스_overview.svg
+course,60,소백산,희방사 코스,/storage/course/오대산/노인봉 코스.svg
+course,61,속리산,도화리 코스,/storage/course/오대산/비로봉 코스.svg
+course,62,속리산,법주사 왕복코스,/storage/course/오대산/비로봉-상왕봉 코스.svg
+course,63,속리산,세조길 코스,/storage/course/오대산/선재길 코스.svg
+course,64,속리산,화북 코스,/storage/course/오대산/소금강산 코스.svg
+course,65,속리산,화북-법주사 코스,/storage/course/월악산/월악산_덕주사_코스.svg
+course,66,오대산,노인봉 코스,/storage/course/월악산/월악산_동창교_코스.svg
+course,67,오대산,비로봉 코스,/storage/course/월악산/월악산_보덕암_코스.svg
+course,68,오대산,비로봉-상왕봉 코스,/storage/course/월악산/월악산_신륵사_코스.svg
+course,69,오대산,선재길 코스,/storage/course/월악산/월악산_악어봉_코스.svg
+course,70,오대산,소금강산 코스,/storage/course/월악산/월악산_제비봉_코스.svg
+course,71,월악산,덕주사 코스,/storage/course/월출산/월출산_경포대_코스.svg
+course,72,월악산,동창교 코스,/storage/course/월출산/월출산_도갑사_코스.svg
+course,73,월악산,보덕암 코스,/storage/course/월출산/월출산_산성대_코스.svg
+course,74,월악산,신륵사 코스,/storage/course/월출산/월출산_천황사_코스.svg
+course,75,월악산,악어봉 코스,/storage/course/주왕산/주왕산_주봉-용추협곡_코스.svg
+course,76,월악산,제비봉 코스,/storage/course/지리산/거림 코스.svg
+course,77,월출산,경포대 코스,/storage/course/지리산/노고단 코스.svg
+course,78,월출산,도갑사 코스,/storage/course/지리산/바래봉 코스.svg
+course,79,월출산,산성대 코스,/storage/course/지리산/반야봉 코스.svg
+course,80,월출산,천황사 코스,/storage/course/지리산/백무동 코스.svg
+course,81,주왕산,주봉-용추협곡 코스,/storage/course/지리산/뱀사골계곡 코스.svg
+course,82,지리산,거림 코스,/storage/course/지리산/성-중 종주코스.svg
+course,83,지리산,노고단 코스,/storage/course/지리산/중산리 코스.svg
+course,84,지리산,바래봉 코스,/storage/course/치악산/구룡 코스.svg
+course,85,지리산,반야봉 코스,/storage/course/치악산/부곡 코스.svg
+course,86,지리산,백무동 코스,/storage/course/치악산/황골 코스.svg
+course,87,지리산,뱀사골계곡 코스,/storage/course/태백산/태백산_당골_코스.svg
+course,88,지리산,성-중 종주코스,/storage/course/태백산/태백산_유일사_코스.svg
+course,89,지리산,중산리 코스,/storage/course/한라산/관음사 코스.svg
+course,90,치악산,구룡 코스,/storage/course/한라산/돈내코 코스.svg
+course,91,치악산,부곡 코스,/storage/course/한라산/성판악 코스.svg
+course,92,치악산,황골 코스,/storage/course/한라산/어리목 코스.svg
+course,93,태백산,당골 코스,/storage/course/한라산/어승생악 코스.svg
+course,94,태백산,유일사 코스,/storage/course/한라산/영실 코스.svg
