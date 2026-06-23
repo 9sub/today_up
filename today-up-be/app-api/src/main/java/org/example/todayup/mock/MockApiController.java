@@ -106,7 +106,14 @@ public class MockApiController {
                 "descentCard", weatherCard("하산", LocalDateTime.now().plusHours(6), "약간 나쁨", 21.0),
                 "courseAltitude", 836,
                 "recommendComment", "오전 산행에 적합한 날씨입니다.",
-                "adjustedRecommendComment", "정상 부근은 체감온도가 낮아 바람막이를 준비하세요."
+                "adjustedRecommendComment", "정상 부근은 체감온도가 낮아 바람막이를 준비하세요.",
+                "aiPackingRecommendation", map(
+                        "summary", "오전 산행 기본 장비와 정상 바람 대비 장비를 챙기세요.",
+                        "essentials", List.of("등산화", "충분한 물", "간식", "방풍 자켓"),
+                        "optionalItems", List.of("여분 양말", "얇은 겉옷"),
+                        "cautionItems", List.of("정상 부근 체감온도 저하에 주의하세요."),
+                        "source", "MOCK"
+                )
         );
     }
 

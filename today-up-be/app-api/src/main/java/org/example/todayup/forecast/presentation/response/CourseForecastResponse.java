@@ -3,6 +3,7 @@ package org.example.todayup.forecast.presentation.response;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
 
 public record CourseForecastResponse(
         ForecastCardResponse startCard,
@@ -24,6 +25,7 @@ public record CourseForecastResponse(
         LocalTime sunrise,
         LocalTime sunset,
         boolean altitudeCorrectionApplied,
-        List<ForecastResponse> hourlyForecasts
+        List<ForecastResponse> hourlyForecasts,
+        PackingRecommendationResponse aiPackingRecommendation
 ) {
 }

@@ -10,6 +10,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
+import org.example.todayup.ai.service.PackingForecastSnapshot;
+import org.example.todayup.ai.service.PackingRecommendationRequest;
+import org.example.todayup.ai.service.PackingRecommendationService;
 import org.example.todayup.exception.TodayUpException;
 import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.forecast.domain.PrecipitationType;
@@ -53,6 +57,7 @@ public class ForecastService {
     private final CourseJpaRepository courseJpaRepository;
     private final CoursePointJpaRepository coursePointJpaRepository;
     private final SunTimeJpaRepository sunTimeJpaRepository;
+    private final PackingRecommendationService packingRecommendationService;
 
     @Transactional(readOnly = true)
     public List<ForecastResponse> getForecasts(Integer gridId, ForecastType type) {
@@ -170,11 +175,20 @@ public class ForecastService {
                 ? createAltitudeAdjustment(arrivalForecast, course.getAltitude())
                 : AltitudeAdjustment.none();
 
+        ForecastCardResponse startCard = toForecastCard("출발", startForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
+        ForecastCardResponse arrivalCard = toForecastCard("정상", arrivalForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
+        ForecastCardResponse adjustedArrivalCard = toForecastCard("고도 보정 정상", arrivalForecast, sunTime, dailyTemperature, arrivalAdjustment);
+        ForecastCardResponse descentCard = toForecastCard("하산", descentForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
+        ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : arrivalCard;
+        PackingRecommendationResponse aiPackingRecommendation = packingRecommendationService.recommend(
+                createPackingRecommendationRequest(course, mountain, startAt, startCard, packingArrivalCard, descentCard)
+        );
+
         return new CourseForecastResponse(
-                toForecastCard("출발", startForecast, sunTime, dailyTemperature, AltitudeAdjustment.none()),
-                toForecastCard("정상", arrivalForecast, sunTime, dailyTemperature, AltitudeAdjustment.none()),
-                toForecastCard("고도 보정 정상", arrivalForecast, sunTime, dailyTemperature, arrivalAdjustment),
-                toForecastCard("하산", descentForecast, sunTime, dailyTemperature, AltitudeAdjustment.none()),
+                startCard,
+                arrivalCard,
+                adjustedArrivalCard,
+                descentCard,
                 course.getAltitude(),
                 createRecommendComment(orderedForecasts),
                 createAdjustedRecommendComment(arrivalForecast, arrivalAdjustment),
@@ -190,7 +204,47 @@ public class ForecastService {
                 sunTime == null ? null : sunTime.getSunrise(),
                 sunTime == null ? null : sunTime.getSunset(),
                 altitudeCorrection,
-                hourlyForecasts
+                hourlyForecasts,
+                aiPackingRecommendation
+        );
+    }
+
+    private PackingRecommendationRequest createPackingRecommendationRequest(
+            CourseEntity course,
+            MountainEntity mountain,
+            LocalDateTime startAt,
+            ForecastCardResponse startCard,
+            ForecastCardResponse arrivalCard,
+            ForecastCardResponse descentCard
+    ) {
+        return new PackingRecommendationRequest(
+                mountain.getName(),
+                course.getName(),
+                course.getAltitude(),
+                course.getTotalDistance(),
+                course.getTotalDuration(),
+                startAt,
+                toPackingForecastSnapshot(startCard),
+                toPackingForecastSnapshot(arrivalCard),
+                toPackingForecastSnapshot(descentCard)
+        );
+    }
+
+    private PackingForecastSnapshot toPackingForecastSnapshot(ForecastCardResponse card) {
+        if (card == null) {
+            return null;
+        }
+        return new PackingForecastSnapshot(
+                card.title(),
+                card.dateTime(),
+                card.hikingActivity(),
+                card.temperature(),
+                card.apparentTemperature(),
+                card.precipitation(),
+                card.precipitationType() == null ? null : card.precipitationType().name(),
+                card.skyDescription(),
+                card.windSpeed(),
+                card.humidity()
         );
     }
 
