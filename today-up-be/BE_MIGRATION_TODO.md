@@ -85,13 +85,14 @@ Runtime requirement:
   - [ ] Batch tests
 
 - [ ] Migrate weather card API
-  - [ ] `WeatherCardController`
-  - [ ] `WeatherCardService`
-  - [ ] Forecast card response DTOs
-  - [ ] Course card response DTOs
-  - [ ] Mountain card response DTOs
-  - [ ] Hourly weather response
-  - [ ] API tests/service tests
+  - [x] `WeatherCardController`
+  - [x] `WeatherCardService`
+  - [x] Forecast card response DTOs
+  - [x] Course card response DTOs
+  - [x] Mountain card response DTOs
+  - [x] Hourly weather response
+  - [x] API tests
+  - [ ] Service tests
 
 - [ ] Migrate interaction/report/like/card history
   - [ ] Interaction command API/controller/service
