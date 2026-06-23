@@ -23,7 +23,7 @@ public class ForecastController {
     @GetMapping("/forecasts")
     public ResponseEntity<List<ForecastResponse>> getForecasts(
             @RequestParam Integer gridId,
-            @RequestParam(defaultValue = "ULTRA_SHORT") ForecastType type
+            @RequestParam(defaultValue = "SHORT") ForecastType type
     ) {
         return ResponseEntity.ok(forecastService.getForecasts(gridId, type));
     }

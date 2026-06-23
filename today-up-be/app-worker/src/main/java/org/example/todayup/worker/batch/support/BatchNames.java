@@ -26,5 +26,7 @@ public final class BatchNames {
         public static final String SCHEDULED_ULTRA_SHORT_FORECAST_STEP = "scheduledUltraShortForecastStep";
         public static final String STARTUP_MOUNTAIN_FORECAST_STEP = "startupMountainForecastStep";
         public static final String SCHEDULED_MOUNTAIN_FORECAST_STEP = "scheduledMountainForecastStep";
+        public static final String STARTUP_MIDTERM_FORECAST_STEP = "startupMidtermForecastStep";
+        public static final String SCHEDULED_MIDTERM_FORECAST_STEP = "scheduledMidtermForecastStep";
     }
 }

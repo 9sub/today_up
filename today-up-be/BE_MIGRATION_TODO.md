@@ -68,15 +68,18 @@ Runtime requirement:
   - [x] Scheduling configuration skeleton
   - [x] Chained forecast job configuration skeleton
   - [x] Startup/scheduled chained job launcher skeleton
-  - [x] Placeholder short/mountain forecast steps
+  - [x] Placeholder short forecast step
   - [x] Short forecast chunk step skeleton
   - [x] Short forecast grid reader
   - [x] Short forecast processor/writer placeholders
   - [x] Worker context test with Testcontainers MySQL
-  - [ ] Short forecast KMA API call and mapping
-  - [ ] Short forecast JDBC/Redis write behavior
+  - [x] Short forecast KMA API call and mapping
+  - [x] Short forecast JDBC write behavior
+  - [x] Ultra short forecast updates existing SHORT forecast rows and inserts missing forecast rows
+  - [ ] Short/ultra forecast Redis write behavior
   - [x] Ultra short forecast batch flow
-  - [ ] Mountain forecast batch flow
+  - [x] Mountain forecast batch flow
+  - [x] Midterm forecast batch flow
   - [ ] JDBC writers
   - [ ] Redis writers
   - [ ] Batch tests
@@ -143,12 +146,13 @@ Runtime requirement:
 
 - [ ] KMA adapter functionality
   - Target module: `app-worker`
-  - [ ] Common API caller
+  - [x] Common API caller
   - [ ] API request builder
   - [ ] Forecast API type configuration
-  - [ ] Mountain forecast API caller
-  - [ ] Short forecast API caller
-  - [ ] Ultra forecast API caller
+  - [x] Mountain forecast API caller
+  - [x] Short forecast API caller
+  - [x] Ultra forecast API caller
+  - [x] Midterm forecast API callers
   - [ ] Request/response DTOs
   - [ ] Adapter tests and fixtures
 
@@ -285,5 +289,5 @@ Runtime requirement:
 - [ ] Interaction/report/like APIs work
 - [ ] Batch jobs run against dev dependencies
 - [ ] Redis cache read/write works
-- [ ] KMA API integration works with configured key
+- [ ] KMA API integration works with configured per-API keys
 - [ ] S3 upload works in dev or mocked environment

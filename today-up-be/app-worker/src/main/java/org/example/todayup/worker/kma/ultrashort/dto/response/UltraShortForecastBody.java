@@ -1,12 +1,14 @@
 package org.example.todayup.worker.kma.ultrashort.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record UltraShortForecastBody(
         @JsonProperty("dataType") String dataType,
-        @JsonProperty("item") UltraShortForecastItems items,
+        @JsonProperty("items") UltraShortForecastItems items,
         @JsonProperty("pageNo") int pageNo,
         @JsonProperty("numOfRows") int numOfRows,
         @JsonProperty("totalCount") int totalCount

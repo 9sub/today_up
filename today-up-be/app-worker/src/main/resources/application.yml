@@ -24,13 +24,20 @@ today-up:
       ultra-short-forecast-cron: "0 0/10 * * * *"
       pool-size: ${WORKER_SCHEDULING_POOL_SIZE:6}
       chained-forecast-cron: ${WORKER_CHAINED_FORECAST_CRON:0 2 2,5,8,11,14,17,20,23 * * *}
+      ultra-short-forecast-cron: ${WORKER_ULTRA_SHORT_FORECAST_CRON:0 5,15,25,35,45,55 * * * *}
       zone: ${WORKER_SCHEDULING_ZONE:Asia/Seoul}
 
 kma:
   api:
     base-url: ${KMA_API_BASE_URL:https://apihub.kma.go.kr}
     key: ${KMA_API_KEY:}
+    mountain-key: ${KMA_API_KEY_MOUNTAIN:${KMA_API_KEY:}}
+    short-key: ${KMA_API_KEY_SHORT:${KMA_API_KEY:}}
+    ultra-key: ${KMA_API_KEY_ULTRA:${KMA_API_KEY:}}
+    midterm-key: ${KMA_API_KEY_MIDTERM:${KMA_API_KEY:}}
+    midterm-targets: ${KMA_API_MIDTERM_TARGETS:11B00000:11B10101:수도권}
     ultra-rows: ${KMA_API_ULTRA_ROWS:1000}
+    short-rows: ${KMA_API_SHORT_ROWS:1500}
 
 management:
   endpoints:

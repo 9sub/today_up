@@ -22,4 +22,5 @@ today-up:
     scheduling:
       pool-size: 2
       chained-forecast-cron: "0 0 0 * * *"
+      ultra-short-forecast-cron: "0 0 0 * * *"
       zone: Asia/Seoul
