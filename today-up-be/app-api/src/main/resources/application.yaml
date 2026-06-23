@@ -38,3 +38,7 @@ management:
       percentiles-histogram:
         http.server.requests: true
         http.client.requests: true
+
+app:
+  storage:
+    root-path: ${APP_STORAGE_ROOT_PATH:storage}
