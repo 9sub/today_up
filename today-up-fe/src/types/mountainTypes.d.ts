@@ -8,6 +8,13 @@ export interface MountainData {
         sky: string;
         surfaceTemperature: number;
         topTemperature: number;
+        surfaceWindSpeed: number;
+        topWindSpeed: number;
+    };
+    safetyAlert?: {
+        type: string;
+        level: string;
+        message: string;
     };
 }
 

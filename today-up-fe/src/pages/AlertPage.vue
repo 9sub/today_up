@@ -1,5 +1,63 @@
 <script setup lang="ts">
 import { css } from '@emotion/css';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+
+interface SafetyAlertRow {
+  id: number;
+  area: string;
+  type: string;
+  level: string;
+  message: string;
+  announcedAt: string;
+}
+
+const rows = ref<SafetyAlertRow[]>([]);
+const banner = ref('');
+let eventSource: EventSource | null = null;
+
+async function loadAlerts() {
+  const res = await fetch('/api/dev/safety-alerts');
+  if (res.ok) {
+    rows.value = await res.json();
+  }
+}
+
+function upsertAlert(alert: SafetyAlertRow) {
+  rows.value = [alert, ...rows.value.filter((row) => row.id !== alert.id)];
+  banner.value = `${alert.area} ${alert.type} ${alert.level}: ${alert.message}`;
+  notify(alert);
+}
+
+function notify(alert: SafetyAlertRow) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    new Notification(`${alert.area} ${alert.type} ${alert.level}`, { body: alert.message });
+    return;
+  }
+  if (Notification.permission === 'default') {
+    Notification.requestPermission().then((permission) => {
+      if (permission === 'granted') {
+        new Notification(`${alert.area} ${alert.type} ${alert.level}`, { body: alert.message });
+      }
+    });
+  }
+}
+
+function connectStream() {
+  eventSource = new EventSource('/api/dev/safety-alerts/stream');
+  eventSource.addEventListener('safety-alert', (event) => {
+    upsertAlert(JSON.parse((event as MessageEvent).data));
+  });
+}
+
+onMounted(() => {
+  loadAlerts();
+  connectStream();
+});
+
+onBeforeUnmount(() => {
+  eventSource?.close();
+});
 
 const wrapperClass = css`
   display: flex;
@@ -10,6 +68,12 @@ const wrapperClass = css`
   box-sizing: border-box;
   background: var(--grey-0);
   color: var(--grey-100);
+`;
+
+const subtitleClass = css`
+  margin-top: 0.4rem;
+  color: var(--grey-70);
+  font-size: var(--font-size-caption);
 `;
 
 const tableClass = css`
@@ -26,16 +90,21 @@ const tableClass = css`
   }
 `;
 
-const rows = [
-  { area: '서울/경기', type: '강풍', level: '주의', time: '확인 필요' },
-  { area: '강원 산지', type: '호우', level: '관심', time: '확인 필요' },
-  { area: '전국 주요 산', type: '폭염', level: '관심', time: '확인 필요' },
-];
+const bannerClass = css`
+  width: min(75rem, 100%);
+  margin-top: 1rem;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  background: #fff3cd;
+  color: #533f03;
+`;
 </script>
 
 <template>
   <main :class="wrapperClass">
     <h1>기상 특보</h1>
+    <p :class="subtitleClass">실시간 특보 수신 대기 중</p>
+    <p v-if="banner" :class="bannerClass">{{ banner }}</p>
     <table :class="tableClass">
       <thead>
         <tr>
@@ -46,11 +115,11 @@ const rows = [
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="row.area">
+        <tr v-for="row in rows" :key="row.id">
           <td>{{ row.area }}</td>
           <td>{{ row.type }}</td>
           <td>{{ row.level }}</td>
-          <td>{{ row.time }}</td>
+          <td>{{ new Date(row.announcedAt).toLocaleString() }}</td>
         </tr>
       </tbody>
     </table>

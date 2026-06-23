@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { css } from '@emotion/css';
 import BaseSearchBar from '../components/BaseSearchBar.vue';
@@ -17,6 +17,7 @@ const selectedMountainId = ref(0);
 const selectedCourseId = ref(0);
 const selectedWeekdayId = ref(1);
 const hoveredCardId = ref<number | null>(null);
+const flippedCardId = ref<number | null>(null);
 
 const fallbackMountains: MountainData[] = [
   {
@@ -29,6 +30,8 @@ const fallbackMountains: MountainData[] = [
       sky: 'SUNNY',
       surfaceTemperature: 24,
       topTemperature: 19,
+      surfaceWindSpeed: 1.6,
+      topWindSpeed: 2.3,
     },
   },
   {
@@ -41,15 +44,25 @@ const fallbackMountains: MountainData[] = [
       sky: 'CLOUDY',
       surfaceTemperature: 23,
       topTemperature: 18,
+      surfaceWindSpeed: 1.4,
+      topWindSpeed: 2.1,
     },
   },
 ];
 
 const mountainsQuery = useMountainsData();
 const coursesQuery = useCoursesData(selectedMountainId);
+const alerts = ref<{ area: string; type: string; level: string; message: string }[]>([]);
 
-const mountains = computed(() => mountainsQuery.data.value?.length ? mountainsQuery.data.value : fallbackMountains);
+const mountains = computed(() => {
+  const source = mountainsQuery.data.value?.length ? mountainsQuery.data.value : fallbackMountains;
+  return source.map((mountain) => ({
+    ...mountain,
+    safetyAlert: alerts.value.find((alert) => alert.area.includes(mountain.mountainName) || mountain.mountainName.includes(alert.area)),
+  }));
+});
 const mountainOptions = computed(() => refactorMountainDataToOptions(mountains.value));
+const activeCardId = computed(() => hoveredCardId.value ?? flippedCardId.value);
 const courseOptions = computed(() => {
   if (coursesQuery.data.value?.length) return refactorCoursesDataToOptions(coursesQuery.data.value);
   return selectedMountainId.value ? [{ id: selectedMountainId.value, name: '대표 코스' }] : [];
@@ -57,6 +70,17 @@ const courseOptions = computed(() => {
 
 watch(selectedMountainId, () => {
   selectedCourseId.value = 0;
+});
+
+onMounted(() => {
+  fetch('/api/dev/safety-alerts')
+    .then((res) => (res.ok ? res.json() : []))
+    .then((data) => {
+      alerts.value = Array.isArray(data) ? data : [];
+    })
+    .catch(() => {
+      alerts.value = [];
+    });
 });
 
 const weekdayOptions = [
@@ -81,7 +105,7 @@ const submit = () => {
 
 const cardClickHandler = (mountainId: number) => {
   selectedMountainId.value = mountainId;
-  isOpen.value = true;
+  flippedCardId.value = flippedCardId.value === mountainId ? null : mountainId;
 };
 
 const pageClass = css`
@@ -161,8 +185,8 @@ const cardsClass = css`
         v-for="mountain in mountains"
         :key="mountain.mountainId"
         v-bind="mountain"
-        :is-hovered="hoveredCardId === mountain.mountainId"
-        :is-dimmed="hoveredCardId !== null && hoveredCardId !== mountain.mountainId"
+        :is-hovered="activeCardId === mountain.mountainId"
+        :is-dimmed="activeCardId !== null && activeCardId !== mountain.mountainId"
         @mouseenter="hoveredCardId = mountain.mountainId"
         @click="cardClickHandler(mountain.mountainId)"
       />

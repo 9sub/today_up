@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { css } from '@emotion/css';
 import useCourseForecast from '../composables/useCourseForecast';
 import type { ForecastCardData } from '../composables/useCourseForecast';
 import bgFixed from '../assets/Bg-fixed.png';
-import bgScroll from '../assets/Bg-scroll.png';
 
 const route = useRoute();
 const courseId = computed(() => Number(route.query.courseId ?? 0));
-const startDateTime = ref(new Date().toISOString());
-const forecastQuery = useCourseForecast(courseId, startDateTime);
+const altitudeCorrection = ref(false);
+const startDateTime = computed(() => {
+  const weekdayId = Math.max(Number(route.query.weekdayId ?? 1), 1);
+  const start = new Date();
+  start.setDate(start.getDate() + weekdayId - 1);
+  start.setMinutes(0, 0, 0);
+  return start.toISOString();
+});
+const forecastQuery = useCourseForecast(courseId, startDateTime, altitudeCorrection);
 
 const fallbackCard: ForecastCardData = {
   dateTime: new Date().toISOString(),
@@ -18,8 +24,8 @@ const fallbackCard: ForecastCardData = {
   temperature: 22,
   apparentTemperature: 21,
   temperatureDescription: '쾌적한 기온입니다.',
-  precipitation: '0.0',
-  probabilityDescription: '비 가능성이 낮습니다.',
+  precipitation: '0.0mm',
+  probabilityDescription: '강수 가능성 낮음',
   precipitationType: 'NONE',
   sky: 'SUNNY',
   skyDescription: '맑음',
@@ -29,137 +35,786 @@ const fallbackCard: ForecastCardData = {
   humidityDescription: '적정 습도',
   highestTemperature: 26,
   lowestTemperature: 17,
+  windDirection: '남서풍',
 };
 
-const cards = computed(() => {
-  const data = forecastQuery.data.value;
-  return [
-    { title: '시작지점', ...(data?.startCard ?? fallbackCard) },
-    { title: '도착지점', ...(data?.arrivalCard ?? fallbackCard) },
-    { title: '조정 도착', ...(data?.adjustedArrivalCard ?? fallbackCard) },
-    { title: '하산', ...(data?.descentCard ?? fallbackCard) },
-  ];
+const data = computed(() => forecastQuery.data.value);
+const courseHeroImageUrl = computed(() => data.value?.courseImageUrl ?? null);
+const mountainHeroImageUrl = computed(() => data.value?.mountainImageUrl ?? null);
+const selectedArrivalCard = computed(() => {
+  if (!data.value) return fallbackCard;
+  return altitudeCorrection.value ? data.value.adjustedArrivalCard : data.value.arrivalCard;
 });
+const displayCards = computed(() => [
+  { key: 'start', title: '시작', marker: 'START', dateTime: data.value?.startDateTime, card: data.value?.startCard ?? fallbackCard },
+  { key: 'arrival', title: altitudeCorrection.value ? '조정 정상' : '정상', marker: 'TOP', dateTime: data.value?.arrivalDateTime, card: selectedArrivalCard.value },
+  { key: 'descent', title: '하산', marker: 'DOWN', dateTime: data.value?.descentDateTime, card: data.value?.descentCard ?? fallbackCard },
+]);
+const surfaceCard = computed(() => data.value?.startCard ?? fallbackCard);
+const summitCard = computed(() => selectedArrivalCard.value ?? fallbackCard);
+const maxTemperature = computed(() => Math.max(surfaceCard.value.temperature, summitCard.value.temperature, 1));
+const maxWindSpeed = computed(() => Math.max(surfaceCard.value.windSpeed, summitCard.value.windSpeed, 1));
+const surfaceTempHeight = computed(() => Math.max(16, Math.round((surfaceCard.value.temperature / maxTemperature.value) * 100)));
+const summitTempHeight = computed(() => Math.max(16, Math.round((summitCard.value.temperature / maxTemperature.value) * 100)));
+const surfaceWindWidth = computed(() => Math.max(12, Math.round((surfaceCard.value.windSpeed / maxWindSpeed.value) * 100)));
+const summitWindWidth = computed(() => Math.max(12, Math.round((summitCard.value.windSpeed / maxWindSpeed.value) * 100)));
+const recommendation = computed(() => {
+  if (!data.value) return '선택한 코스의 산행 날씨를 확인해 보세요.';
+  return altitudeCorrection.value ? data.value.adjustedRecommendComment : data.value.recommendComment;
+});
+const formattedStart = computed(() => formatDateTime(data.value?.startDateTime ?? startDateTime.value));
+const sunrise = computed(() => (data.value?.sunrise ?? surfaceCard.value.sunrise ?? '--:--').slice(0, 5));
+const sunset = computed(() => (data.value?.sunset ?? surfaceCard.value.sunset ?? '--:--').slice(0, 5));
 
-let isScrolling = false;
-const handleWheel = (e: WheelEvent) => {
-  if (isScrolling) return;
-  const pageHeight = window.innerHeight;
-  const scrollY = window.scrollY;
-  const currentPage = Math.round(scrollY / pageHeight);
-  const targetPage = e.deltaY > 0 ? currentPage + 1 : currentPage - 1;
-  if (targetPage >= 0 && targetPage <= 1 && targetPage !== currentPage) {
-    isScrolling = true;
-    window.scrollTo({ top: targetPage * pageHeight, behavior: 'smooth' });
-    window.setTimeout(() => {
-      isScrolling = false;
-    }, 800);
-  }
-};
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.getMonth() + 1}.${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:00`;
+}
 
-onMounted(() => window.addEventListener('wheel', handleWheel, { passive: false }));
-onBeforeUnmount(() => window.removeEventListener('wheel', handleWheel));
+function formatHour(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return `${String(date.getHours()).padStart(2, '0')}:00`;
+}
 
-const heroClass = css`
+function activityClass(activity: string) {
+  if (activity.includes('나쁨')) return badBadgeClass;
+  if (activity.includes('보통')) return averageBadgeClass;
+  return goodBadgeClass;
+}
+
+const pageClass = css`
   position: relative;
-  min-height: calc(100dvh - 5rem);
-  color: var(--grey-100);
+  height: calc(100dvh - 5rem);
   overflow: hidden;
+  color: var(--grey-100);
+
+  @media (max-width: 900px) {
+    height: auto;
+    min-height: calc(100dvh - 5rem);
+    overflow: visible;
+  }
 `;
 
-const heroImgClass = css`
+const bgClass = css`
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: -2;
+`;
+
+const shadeClass = css`
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.46), rgba(0, 0, 0, 0.82)),
+    radial-gradient(circle at 47% 45%, rgba(255, 221, 0, 0.13), transparent 42%);
   z-index: -1;
 `;
 
-const searchClass = css`
-  width: min(75rem, calc(100vw - 2rem));
+const screenClass = css`
+  width: min(78rem, calc(100vw - 2rem));
+  height: 100%;
   margin: 0 auto;
-  padding-top: 4rem;
-`;
+  padding: 0.55rem 0 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  min-height: 0;
 
-const summaryClass = css`
-  margin-top: 3rem;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr 1fr;
+  @media (max-width: 900px) {
+    width: min(100% - 1rem, 42rem);
+    height: auto;
+    min-height: calc(100dvh - 5rem);
+    padding: 0.5rem 0 1rem;
   }
 `;
 
-const panelClass = css`
-  padding: 1.25rem;
-  border-radius: 0.5rem;
-  background: rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(0.5rem);
-`;
-
-const detailClass = css`
-  position: relative;
-  z-index: 100;
-  background: var(--grey-0);
-  min-height: 100dvh;
-  color: var(--grey-100);
-  padding: 5rem 2rem;
-  box-sizing: border-box;
-`;
-
-const cardGridClass = css`
-  width: min(75rem, 100%);
-  margin: 0 auto;
+const topClass = css`
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 1rem;
+  align-items: end;
+
+  @media (max-width: 760px) {
+    align-items: start;
+    grid-template-columns: 1fr;
+  }
+`;
+
+const eyebrowClass = css`
+  margin-bottom: 0.22rem;
+  color: var(--primary-normal);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+`;
+
+const titleClass = css`
+  font-size: clamp(1.55rem, 3.5vw, 2.55rem);
+  line-height: 1.05;
+  font-weight: var(--font-weight-bold);
+`;
+
+const heroCopyClass = css`
+  width: min(48rem, 100%);
+  margin-top: 0.32rem;
+  color: var(--grey-90);
+  font-size: var(--font-size-caption);
+  line-height: 1.45;
+
+  @media (max-width: 560px) {
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+`;
+
+const toggleClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--grey-opacity-white-70);
+  border-radius: 999px;
+  padding: 0.42rem 0.7rem;
+  background: var(--grey-opacity-40);
+  color: var(--grey-100);
+  cursor: pointer;
+  white-space: nowrap;
+
+  @media (max-width: 760px) {
+    width: fit-content;
+  }
+`;
+
+const switchClass = css`
+  width: 2.1rem;
+  height: 1.16rem;
+  border-radius: 999px;
+  background: var(--grey-50);
+  position: relative;
+  transition: background 0.2s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0.16rem;
+    left: 0.16rem;
+    width: 0.84rem;
+    height: 0.84rem;
+    border-radius: 50%;
+    background: var(--grey-100);
+    transition: transform 0.2s ease;
+  }
+`;
+
+const switchOnClass = css`
+  background: var(--primary-normal);
+
+  &::after {
+    transform: translateX(0.94rem);
+    background: var(--grey-0);
+  }
+`;
+
+const layoutClass = css`
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.78fr) minmax(0, 1.22fr);
+  gap: 0.75rem;
+  align-items: start;
 
   @media (max-width: 900px) {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+    align-items: stretch;
+  }
+`;
+
+const panelBaseStyle = `
+  min-height: 0;
+  border-radius: 0.5rem;
+  border: 1px solid var(--grey-opacity-white-80);
+  background: var(--grey-opacity-white-90);
+  backdrop-filter: blur(1.1rem);
+`;
+
+const coursePanelClass = css`
+  ${panelBaseStyle}
+  position: relative;
+  padding: 0.6rem;
+  height: 31rem;
+  display: grid;
+  grid-template-rows: auto minmax(12rem, 1fr) auto;
+  gap: 0.45rem;
+  overflow: hidden;
+
+  @media (max-width: 900px) {
+    height: auto;
+    min-height: 0;
+    grid-template-rows: auto minmax(15rem, 42vw) auto;
+  }
+
+  @media (max-width: 560px) {
+    grid-template-rows: auto minmax(12rem, 52vw) auto;
+  }
+`;
+
+const courseBgClass = css`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(0.36rem);
+  opacity: 0.46;
+  transform: scale(1.06);
+  pointer-events: none;
+`;
+
+const courseBgShadeClass = css`
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.36));
+  pointer-events: none;
+`;
+
+const courseContentClass = css`
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  display: contents;
+`;
+
+const courseHeadingClass = css`
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: flex-start;
+
+  h2 {
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-bold);
+  }
+
+  p {
+    margin-top: 0.08rem;
+    color: var(--grey-80);
+    font-size: var(--font-size-caption);
+  }
+
+  @media (max-width: 560px) {
+    h2 {
+      font-size: var(--font-size-body);
+    }
+
+    p {
+      font-size: 0.8rem;
+    }
+  }
+`;
+
+const courseImageShellClass = css`
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: transparent;
+`;
+
+const courseVisualClass = css`
+  width: min(100%, 23.5rem);
+  height: 100%;
+  object-fit: contain;
+  opacity: 1;
+  filter: none;
+`;
+
+const sunClass = css`
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+
+  span {
+    display: block;
+    color: var(--grey-80);
+    font-size: 0.72rem;
+  }
+
+  strong {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.84rem;
+    font-weight: var(--font-weight-bold);
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;
+
+const metricClass = css`
+  min-width: 0;
+  padding: 0.38rem 0.46rem;
+  border-radius: 0.42rem;
+  background: var(--grey-opacity-50);
+`;
+
+const weatherPanelClass = css`
+  min-height: 0;
+  height: 31rem;
+  display: grid;
+  grid-template-rows: 15rem 15.4rem;
+  gap: 0.6rem;
+
+  @media (max-width: 900px) {
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+`;
+
+const comparePanelClass = css`
+  ${panelBaseStyle}
+  padding: 0.78rem 0.9rem 0.9rem;
+  overflow: visible;
+
+  @media (max-width: 900px) {
+    overflow: visible;
+  }
+`;
+
+const panelTitleClass = css`
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 0.45rem;
+
+  h2 {
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-bold);
+  }
+
+  p {
+    margin-top: 0.15rem;
+    color: var(--grey-80);
+    font-size: var(--font-size-caption);
+  }
+
+  @media (max-width: 560px) {
+    h2 {
+      font-size: 1rem;
+    }
+
+    p {
+      font-size: 0.78rem;
+    }
+  }
+`;
+
+const chartClass = css`
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 1.05rem;
+  min-height: 0;
+  align-items: end;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const barChartClass = css`
+  min-height: 0;
+
+  @media (max-width: 900px) {
+    min-height: 8rem;
+  }
+`;
+
+const barsClass = css`
+  height: 5.8rem;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 1.1rem;
+  border-bottom: 1px solid var(--grey-opacity-white-80);
+
+  @media (max-width: 900px) {
+    height: 5rem;
+  }
+`;
+
+const barClass = css`
+  width: 2.95rem;
+  min-height: 1.25rem;
+  border-radius: 0.42rem 0.42rem 0 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 0.24rem;
+  box-sizing: border-box;
+  color: var(--grey-0);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+`;
+
+const surfaceBarClass = css`
+  background: var(--accent-weather-cloudy);
+`;
+
+const summitBarClass = css`
+  background: var(--primary-normal);
+`;
+
+const chartLabelsClass = css`
+  margin-top: 0.34rem;
+  display: flex;
+  justify-content: center;
+  gap: 1.1rem;
+  color: var(--grey-80);
+  font-size: var(--font-size-caption);
+
+  span {
+    width: 2.95rem;
+    text-align: center;
+  }
+`;
+
+const windRowsClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+  margin-top: 0.35rem;
+`;
+
+const windRowClass = css`
+  span {
+    display: block;
+    margin-bottom: 0.16rem;
+    color: var(--grey-80);
+    font-size: var(--font-size-caption);
+  }
+`;
+
+const windTrackClass = css`
+  height: 1.55rem;
+  border-radius: 999px;
+  background: var(--grey-opacity-50);
+  overflow: hidden;
+`;
+
+const windFillClass = css`
+  height: 100%;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 3.4rem;
+  padding-right: 0.6rem;
+  box-sizing: border-box;
+  color: var(--grey-0);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+`;
+
+const routeLineClass = css`
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  align-content: stretch;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 1.6rem;
+    left: 12%;
+    right: 12%;
+    height: 2px;
+    background: var(--grey-opacity-white-70);
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+
+    &::before {
+      display: none;
+    }
+  }
+`;
+
+const weatherCardClass = css`
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  padding: 0.86rem 0.78rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--grey-opacity-white-80);
+  background: var(--grey-opacity-white-90);
+  backdrop-filter: blur(1rem);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+
+  @media (max-width: 760px) {
+    min-height: 8.8rem;
+  }
+`;
+
+const markerClass = css`
+  flex: 0 0 auto;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--primary-normal);
+  color: var(--grey-0);
+  font-size: 0.62rem;
+  font-weight: var(--font-weight-bold);
+`;
+
+const cardTopClass = css`
+  display: flex;
+  justify-content: space-between;
+  gap: 0.58rem;
+  align-items: center;
+`;
+
+const cardTitleRowClass = css`
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+`;
+
+const cardTitleClass = css`
+  min-width: 0;
+
+  h3 {
+    font-size: 1.08rem;
+    font-weight: var(--font-weight-bold);
+  }
+
+  p {
+    margin-top: 0.08rem;
+    color: var(--grey-80);
+    font-size: var(--font-size-caption);
+  }
+
+  @media (max-width: 560px) {
+    p {
+      font-size: 0.78rem;
+    }
+  }
+`;
+
+const tempWrapClass = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.14rem;
+`;
+
+const tempClass = css`
+  font-size: 1.42rem;
+  font-weight: var(--font-weight-bold);
+`;
+
+const badgeBaseStyle = `
+  display: inline-flex;
+  margin-top: 0;
+  padding: 0.22rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-bold);
+`;
+
+const goodBadgeClass = css`
+  ${badgeBaseStyle}
+  background: var(--status-regular-good);
+  color: var(--status-normal-good);
+`;
+
+const averageBadgeClass = css`
+  ${badgeBaseStyle}
+  background: var(--status-regular-average);
+  color: #8a5200;
+`;
+
+const badBadgeClass = css`
+  ${badgeBaseStyle}
+  background: var(--status-regular-bad);
+  color: var(--status-normal-bad);
+`;
+
+const cardStatsClass = css`
+  margin-top: 0.72rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.42rem;
+
+  p {
+    min-width: 0;
+    padding: 0.5rem 0.46rem;
+    border-radius: 0.38rem;
+    background: var(--grey-opacity-50);
+    font-size: 0.68rem;
+    color: var(--grey-80);
+  }
+
+  strong {
+    display: block;
+    margin-top: 0.12rem;
+    color: var(--grey-100);
+    font-size: 0.82rem;
+  }
+
+  @media (max-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 `;
 </script>
 
 <template>
-  <main>
-    <section :class="heroClass">
-      <img :class="heroImgClass" :src="bgFixed" alt="" />
-      <div :class="searchClass">
-        <h2>산행 예보</h2>
-        <p>{{ forecastQuery.data.value?.recommendComment ?? '선택한 코스의 산행 날씨를 확인해 보세요.' }}</p>
-        <div :class="summaryClass">
-          <article :class="panelClass">
-            <strong>코스 고도</strong>
-            <p>{{ forecastQuery.data.value?.courseAltitude ?? '-' }}m</p>
-          </article>
-          <article :class="panelClass">
-            <strong>최저/최고</strong>
-            <p>{{ cards[0].lowestTemperature }}° / {{ cards[0].highestTemperature }}°</p>
-          </article>
-          <article :class="panelClass">
-            <strong>활동 지수</strong>
-            <p>{{ cards[0].hikingActivity }}</p>
-          </article>
-          <article :class="panelClass">
-            <strong>조정 안내</strong>
-            <p>{{ forecastQuery.data.value?.adjustedRecommendComment ?? '일정을 조정하면 더 안전한 산행이 가능합니다.' }}</p>
-          </article>
+  <main :class="pageClass">
+    <img :class="bgClass" :src="bgFixed" alt="" />
+    <div :class="shadeClass" />
+    <section :class="screenClass">
+      <header :class="topClass">
+        <div>
+          <p :class="eyebrowClass">{{ data?.mountainName ?? 'TODAY UP' }} · {{ formattedStart }}</p>
+          <h1 :class="titleClass">{{ data?.courseName ?? '산행 예보' }}</h1>
+          <p :class="heroCopyClass">{{ recommendation }}</p>
         </div>
-      </div>
-    </section>
-    <section :class="detailClass">
-      <img :class="heroImgClass" :src="bgScroll" alt="" />
-      <div :class="cardGridClass">
-        <article v-for="card in cards" :key="card.title" :class="panelClass">
-          <h3>{{ card.title }}</h3>
-          <p>{{ card.skyDescription }} · {{ card.temperature }}°</p>
-          <p>체감 {{ card.apparentTemperature }}°</p>
-          <p>강수 {{ card.precipitation }} · {{ card.probabilityDescription }}</p>
-          <p>바람 {{ card.windSpeed }}m/s · 습도 {{ card.humidity }}%</p>
-        </article>
+        <button :class="toggleClass" type="button" @click="altitudeCorrection = !altitudeCorrection">
+          <span :class="[switchClass, altitudeCorrection && switchOnClass]" />
+          고도 보정
+        </button>
+      </header>
+
+      <div :class="layoutClass">
+        <aside :class="coursePanelClass">
+          <img v-if="mountainHeroImageUrl" :class="courseBgClass" :src="mountainHeroImageUrl" alt="" />
+          <div :class="courseBgShadeClass" />
+          <div :class="courseContentClass">
+            <div :class="courseHeadingClass">
+              <div>
+                <h2>{{ data?.mountainName ?? '선택한 산' }}</h2>
+                <p>{{ data?.courseName ?? '코스 정보' }}</p>
+              </div>
+              <span :class="activityClass(surfaceCard.hikingActivity)">{{ surfaceCard.hikingActivity }}</span>
+            </div>
+            <div :class="courseImageShellClass">
+              <img v-if="courseHeroImageUrl" :class="courseVisualClass" :src="courseHeroImageUrl" :alt="data?.courseName ?? '코스 지도'" />
+            </div>
+            <div :class="sunClass">
+              <div :class="metricClass">
+                <span>일출</span>
+                <strong>{{ sunrise }}</strong>
+              </div>
+              <div :class="metricClass">
+                <span>일몰</span>
+                <strong>{{ sunset }}</strong>
+              </div>
+              <div :class="metricClass">
+                <span>고도</span>
+                <strong>{{ data?.courseAltitude ?? '-' }}m</strong>
+              </div>
+              <div :class="metricClass">
+                <span>최저/최고</span>
+                <strong>{{ surfaceCard.lowestTemperature }}°/{{ surfaceCard.highestTemperature }}°</strong>
+              </div>
+              <div :class="metricClass">
+                <span>날씨</span>
+                <strong>{{ surfaceCard.skyDescription }}</strong>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <section :class="weatherPanelClass">
+          <section :class="comparePanelClass">
+            <div :class="panelTitleClass">
+              <div>
+                <h2>{{ data?.mountainName ?? '산' }} 정상 · 산 아래 비교</h2>
+                <p>{{ data?.courseName ?? '선택 코스' }} 기준 온도와 바람</p>
+              </div>
+            </div>
+
+            <div :class="chartClass">
+              <div :class="barChartClass">
+                <p>기온</p>
+                <div :class="barsClass">
+                  <div :class="[barClass, surfaceBarClass]" :style="{ height: `${surfaceTempHeight}%` }">{{ surfaceCard.temperature }}°</div>
+                  <div :class="[barClass, summitBarClass]" :style="{ height: `${summitTempHeight}%` }">{{ summitCard.temperature }}°</div>
+                </div>
+                <div :class="chartLabelsClass">
+                  <span>산 아래</span>
+                  <span>정상</span>
+                </div>
+              </div>
+
+              <div :class="barChartClass">
+                <p>바람</p>
+                <div :class="windRowsClass">
+                  <div :class="windRowClass">
+                    <span>산 아래</span>
+                    <div :class="windTrackClass">
+                      <div :class="[windFillClass, surfaceBarClass]" :style="{ width: `${surfaceWindWidth}%` }">{{ surfaceCard.windSpeed }}m/s</div>
+                    </div>
+                  </div>
+                  <div :class="windRowClass">
+                    <span>정상</span>
+                    <div :class="windTrackClass">
+                      <div :class="[windFillClass, summitBarClass]" :style="{ width: `${summitWindWidth}%` }">{{ summitCard.windSpeed }}m/s</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div :class="routeLineClass">
+            <article v-for="item in displayCards" :key="item.key" :class="weatherCardClass">
+              <div :class="cardTopClass">
+                <div :class="cardTitleRowClass">
+                  <div :class="markerClass">{{ item.marker }}</div>
+                  <div :class="cardTitleClass">
+                    <h3>{{ item.title }}</h3>
+                    <p>{{ formatHour(item.dateTime ?? item.card.dateTime) }} · {{ item.card.skyDescription }}</p>
+                  </div>
+                </div>
+                <div :class="tempWrapClass">
+                  <strong :class="tempClass">{{ item.card.temperature }}°</strong>
+                  <span :class="activityClass(item.card.hikingActivity)">{{ item.card.hikingActivity }}</span>
+                </div>
+              </div>
+              <div :class="cardStatsClass">
+                <p>체감<strong>{{ item.card.apparentTemperature }}°</strong></p>
+                <p>강수<strong>{{ item.card.precipitation }}</strong></p>
+                <p>바람<strong>{{ item.card.windSpeed }}m/s</strong></p>
+                <p>습도<strong>{{ item.card.humidity }}%</strong></p>
+              </div>
+            </article>
+          </div>
+        </section>
       </div>
     </section>
   </main>
