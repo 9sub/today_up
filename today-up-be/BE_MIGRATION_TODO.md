@@ -75,10 +75,11 @@ Runtime requirement:
   - [x] Worker context test with Testcontainers MySQL
   - [x] Short forecast KMA API call and mapping
   - [x] Short forecast JDBC write behavior
-  - [x] Ultra short forecast updates existing SHORT forecast rows
+  - [x] Ultra short forecast updates existing SHORT forecast rows and inserts missing forecast rows
   - [ ] Short/ultra forecast Redis write behavior
   - [x] Ultra short forecast batch flow
   - [x] Mountain forecast batch flow
+  - [x] Midterm forecast batch flow
   - [ ] JDBC writers
   - [ ] Redis writers
   - [ ] Batch tests
@@ -151,6 +152,7 @@ Runtime requirement:
   - [x] Mountain forecast API caller
   - [x] Short forecast API caller
   - [x] Ultra forecast API caller
+  - [x] Midterm forecast API callers
   - [ ] Request/response DTOs
   - [ ] Adapter tests and fixtures
 

@@ -10,6 +10,8 @@ public record KmaApiProperties (
         String mountainKey,
         String shortKey,
         String ultraKey,
+        String midtermKey,
+        String midtermTargets,
         int ultraRows,
         int shortRows
 ){
@@ -35,6 +37,10 @@ public record KmaApiProperties (
 
     public String ultraKeyOrDefault() {
         return firstNonBlank(ultraKey, key);
+    }
+
+    public String midtermKeyOrDefault() {
+        return firstNonBlank(midtermKey, key);
     }
 
     private String firstNonBlank(String primary, String fallback) {

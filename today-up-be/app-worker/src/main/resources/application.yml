@@ -33,6 +33,8 @@ kma:
     mountain-key: ${KMA_API_KEY_MOUNTAIN:${KMA_API_KEY:}}
     short-key: ${KMA_API_KEY_SHORT:${KMA_API_KEY:}}
     ultra-key: ${KMA_API_KEY_ULTRA:${KMA_API_KEY:}}
+    midterm-key: ${KMA_API_KEY_MIDTERM:${KMA_API_KEY:}}
+    midterm-targets: ${KMA_API_MIDTERM_TARGETS:11B00000:11B10101:수도권}
     ultra-rows: ${KMA_API_ULTRA_ROWS:1000}
     short-rows: ${KMA_API_SHORT_ROWS:1500}
 

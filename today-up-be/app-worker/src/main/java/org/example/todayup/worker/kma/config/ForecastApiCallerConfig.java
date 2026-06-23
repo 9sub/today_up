@@ -1,6 +1,8 @@
 package org.example.todayup.worker.kma.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.todayup.worker.kma.midterm.MidtermLandForecastApiCaller;
+import org.example.todayup.worker.kma.midterm.MidtermTemperatureForecastApiCaller;
 import org.example.todayup.worker.kma.mountain.MountainForecastApiCaller;
 import org.example.todayup.worker.kma.shortterm.ShortForecastApiCaller;
 import org.example.todayup.worker.kma.ultrashort.UltraShortForecastApiCaller;
@@ -33,6 +35,22 @@ public class ForecastApiCallerConfig {
             ObjectMapper objectMapper
     ) {
         return new MountainForecastApiCaller(kmaPublicApiRestClient, objectMapper);
+    }
+
+    @Bean
+    public MidtermLandForecastApiCaller midtermLandForecastApiCaller(
+            RestClient kmaPublicApiRestClient,
+            ObjectMapper objectMapper
+    ) {
+        return new MidtermLandForecastApiCaller(kmaPublicApiRestClient, objectMapper);
+    }
+
+    @Bean
+    public MidtermTemperatureForecastApiCaller midtermTemperatureForecastApiCaller(
+            RestClient kmaPublicApiRestClient,
+            ObjectMapper objectMapper
+    ) {
+        return new MidtermTemperatureForecastApiCaller(kmaPublicApiRestClient, objectMapper);
     }
 
 }

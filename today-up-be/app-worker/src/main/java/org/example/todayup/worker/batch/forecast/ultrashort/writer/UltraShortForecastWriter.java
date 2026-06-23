@@ -33,6 +33,43 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
               AND date_time = :dateTime
             """;
 
+    private static final String INSERT_ULTRA_SHORT_AS_SHORT_FORECAST_IF_MISSING = """
+            INSERT INTO forecast (
+                temperature,
+                precipitation,
+                sky,
+                humidity,
+                precipitation_type,
+                wind_dir,
+                wind_speed,
+                date_time,
+                type,
+                precipitation_probability,
+                snow_accumulation,
+                grid_id
+            )
+            SELECT
+                :temperature,
+                :precipitation,
+                :sky,
+                :humidity,
+                :precipitationType,
+                :windDir,
+                :windSpeed,
+                :dateTime,
+                'SHORT',
+                0,
+                '적설없음',
+                :gridId
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM forecast
+                WHERE type = 'SHORT'
+                  AND grid_id = :gridId
+                  AND date_time = :dateTime
+            )
+            """;
+
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
     public UltraShortForecastWriter(NamedParameterJdbcTemplate jdbcTemplate) {
@@ -52,18 +89,31 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
             return;
         }
 
-        int[] results = jdbcTemplate.batchUpdate(UPDATE_SHORT_FORECAST_WITH_ULTRA_SHORT, toSqlParameterSource(forecasts));
-        int updatedCount = 0;
+        MapSqlParameterSource[] parameterSources = toSqlParameterSource(forecasts);
+        int updatedCount = countAffectedRows(jdbcTemplate.batchUpdate(
+                UPDATE_SHORT_FORECAST_WITH_ULTRA_SHORT,
+                parameterSources
+        ));
+        int insertedCount = countAffectedRows(jdbcTemplate.batchUpdate(
+                INSERT_ULTRA_SHORT_AS_SHORT_FORECAST_IF_MISSING,
+                parameterSources
+        ));
+        log.info(
+                "Applied ultra short forecast row(s) to forecast(type=SHORT). updated={}, inserted={}, skipped={}",
+                updatedCount,
+                insertedCount,
+                forecasts.size() - updatedCount - insertedCount
+        );
+    }
+
+    private int countAffectedRows(int[] results) {
+        int affectedCount = 0;
         for (int result : results) {
             if (result > 0) {
-                updatedCount += result;
+                affectedCount += result;
             }
         }
-        log.info(
-                "Applied {} ultra short forecast correction row(s) to existing forecast(type=SHORT) rows. skippedWithoutShortRow={}",
-                updatedCount,
-                forecasts.size() - updatedCount
-        );
+        return affectedCount;
     }
 
     private MapSqlParameterSource[] toSqlParameterSource(List<UltraShortForecastRow> forecasts) {
