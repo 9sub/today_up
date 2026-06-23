@@ -1,0 +1,167 @@
+package org.example.todayup.ai.client;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
+import org.example.todayup.ai.service.PackingRecommendationRequest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
+
+@Component
+public class OpenAiPackingRecommendationClient {
+
+    private static final String INSTRUCTIONS = """
+            당신은 한국 등산객을 위한 산행 준비물 추천 도우미입니다.
+            입력으로 받은 산, 코스, 고도, 산행 시간대별 날씨만 근거로 준비물을 추천하세요.
+            과장하지 말고, 한국어로 짧고 실용적으로 답하세요.
+            essentials는 반드시 4~7개, optionalItems는 0~4개, cautionItems는 0~3개로 작성하세요.
+            """;
+
+    private final ObjectMapper objectMapper;
+    private final RestClient restClient;
+    private final String apiKey;
+    private final String model;
+
+    public OpenAiPackingRecommendationClient(
+            @Value("${ai.openai.api-key:}") String apiKey,
+            @Value("${ai.openai.base-url:https://gms.ssafy.io/gmsapi/api.openai.com/v1}") String baseUrl,
+            @Value("${ai.openai.model:gpt-5}") String model
+    ) {
+        this.objectMapper = JsonMapper.builder().findAndAddModules().build();
+        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        this.apiKey = apiKey;
+        this.model = model;
+    }
+
+    public Optional<PackingRecommendationResponse> generate(PackingRecommendationRequest request) {
+        if (!StringUtils.hasText(apiKey)) {
+            return Optional.empty();
+        }
+
+        String responseBody = restClient.post()
+                .uri("/chat/completions")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(createRequestBody(request))
+                .retrieve()
+                .body(String.class);
+
+        String outputText = extractOutputText(parseResponse(responseBody));
+        if (!StringUtils.hasText(outputText)) {
+            return Optional.empty();
+        }
+        try {
+            PackingRecommendationResponse recommendation = objectMapper.readValue(
+                    stripJsonFence(outputText),
+                    PackingRecommendationResponse.class
+            );
+            return Optional.of(new PackingRecommendationResponse(
+                    recommendation.summary(),
+                    recommendation.essentials(),
+                    recommendation.optionalItems(),
+                    recommendation.cautionItems(),
+                    "AI"
+            ));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Failed to parse AI packing recommendation.", exception);
+        }
+    }
+
+    private Map<String, Object> createRequestBody(PackingRecommendationRequest request) {
+        return Map.of(
+                "model", model,
+                "messages", List.of(
+                        Map.of(
+                                "role", "developer",
+                                "content", INSTRUCTIONS + "\n반드시 JSON만 출력하세요. 스키마: " + toJson(createResponseSchema())
+                        ),
+                        Map.of(
+                                "role", "user",
+                                "content", toJson(request)
+                        )
+                )
+        );
+    }
+
+    private Map<String, Object> createResponseSchema() {
+        Map<String, Object> stringArray = Map.of(
+                "type", "array",
+                "items", Map.of("type", "string")
+        );
+        return Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("summary", "essentials", "optionalItems", "cautionItems", "source"),
+                "properties", Map.of(
+                        "summary", Map.of("type", "string"),
+                        "essentials", stringArray,
+                        "optionalItems", stringArray,
+                        "cautionItems", stringArray,
+                        "source", Map.of("type", "string")
+                )
+        );
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalArgumentException("Failed to serialize AI request value.", exception);
+        }
+    }
+
+    private JsonNode parseResponse(String responseBody) {
+        if (!StringUtils.hasText(responseBody)) {
+            return null;
+        }
+        try {
+            return objectMapper.readTree(responseBody);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Failed to parse OpenAI response.", exception);
+        }
+    }
+
+    private String extractOutputText(JsonNode response) {
+        if (response == null || !response.has("choices")) {
+            return null;
+        }
+        JsonNode choices = response.get("choices");
+        if (!choices.isArray() || choices.isEmpty()) {
+            return null;
+        }
+        JsonNode content = choices.get(0).path("message").path("content");
+        if (content.isTextual()) {
+            return content.asText();
+        }
+        if (content.isArray()) {
+            StringBuilder builder = new StringBuilder();
+            for (JsonNode item : content) {
+                if (item.has("text")) {
+                    builder.append(item.get("text").asText());
+                }
+            }
+            return builder.toString();
+        }
+        return null;
+    }
+
+    private String stripJsonFence(String text) {
+        String trimmed = text.trim();
+        if (trimmed.startsWith("```json")) {
+            return trimmed.substring(7, trimmed.length() - 3).trim();
+        }
+        if (trimmed.startsWith("```")) {
+            return trimmed.substring(3, trimmed.length() - 3).trim();
+        }
+        return trimmed;
+    }
+}
