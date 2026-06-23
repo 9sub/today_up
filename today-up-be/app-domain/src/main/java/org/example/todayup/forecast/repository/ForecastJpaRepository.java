@@ -1,5 +1,6 @@
 package org.example.todayup.forecast.repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.example.todayup.forecast.domain.ForecastType;
@@ -13,4 +14,6 @@ public interface ForecastJpaRepository extends JpaRepository<ForecastEntity, Lon
     List<ForecastEntity> findAllByGridEntityIdInAndTypeOrderByDateTimeAsc(Collection<Integer> gridIds, ForecastType type);
 
     List<ForecastEntity> findTop24ByGridEntityIdAndTypeOrderByDateTimeAsc(Integer gridId, ForecastType type);
+
+    void deleteAllByTypeAndDateTimeBetween(ForecastType type, LocalDateTime startDateTime, LocalDateTime endDateTime);
 }

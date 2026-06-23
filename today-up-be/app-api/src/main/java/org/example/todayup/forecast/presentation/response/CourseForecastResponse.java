@@ -16,6 +16,8 @@ public record CourseForecastResponse(
         String mountainName,
         Long courseId,
         String courseName,
+        String courseImageUrl,
+        String mountainImageUrl,
         LocalDateTime startDateTime,
         LocalDateTime arrivalDateTime,
         LocalDateTime descentDateTime,

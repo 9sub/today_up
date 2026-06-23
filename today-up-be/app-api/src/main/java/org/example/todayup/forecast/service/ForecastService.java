@@ -79,6 +79,8 @@ public class ForecastService {
     @Transactional(readOnly = true)
     public List<MountainCardResponse> getMountainCards() {
         return mountainJpaRepository.findAllByOrderByNameAsc().stream()
+                .filter(mountain -> mountain.getImageEntity() != null)
+                .filter(mountain -> courseJpaRepository.existsByMountainEntityIdAndImageEntityIsNotNull(mountain.getId()))
                 .map(this::toMountainCard)
                 .toList();
     }
@@ -88,7 +90,7 @@ public class ForecastService {
         if (!mountainJpaRepository.existsById(mountainId)) {
             throw new TodayUpException(MountainExceptionCode.MOUNTAIN_NOT_FOUND);
         }
-        return courseJpaRepository.findAllByMountainEntityIdOrderByNameAsc(mountainId)
+        return courseJpaRepository.findAllByMountainEntityIdAndImageEntityIsNotNullOrderByNameAsc(mountainId)
                 .stream()
                 .map(course -> new CourseOptionResponse(course.getId(), course.getName()))
                 .toList();
@@ -131,8 +133,9 @@ public class ForecastService {
                 .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
         MountainEntity mountain = course.getMountainEntity();
         LocalDateTime startAt = normalizeStartDateTime(startDateTime);
-        LocalDateTime arrivalAt = startAt.plusMinutes(Math.round(course.getTotalDuration() * 60.0));
-        LocalDateTime descentAt = arrivalAt;
+        long totalDurationMinutes = Math.round(course.getTotalDuration() * 60.0);
+        LocalDateTime arrivalAt = startAt.plusMinutes(Math.max(1L, Math.round(totalDurationMinutes / 2.0)));
+        LocalDateTime descentAt = startAt.plusMinutes(Math.max(1L, totalDurationMinutes));
 
         List<CoursePointEntity> coursePoints = coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(courseId);
         GridEntity surfaceGrid = findSurfaceGrid(coursePoints, mountain);
@@ -179,6 +182,8 @@ public class ForecastService {
                 mountain.getName(),
                 course.getId(),
                 course.getName(),
+                getImageUrl(course.getImageEntity()),
+                getImageUrl(mountain.getImageEntity()),
                 startAt,
                 arrivalAt,
                 descentAt,
@@ -217,7 +222,9 @@ public class ForecastService {
                 forecast.getPrecipitationType(),
                 forecast.getSky(),
                 forecast.getTemperature(),
-                applyTemperatureLapseRate(forecast.getTemperature(), mountain.getAltitude())
+                applyTemperatureLapseRate(forecast.getTemperature(), mountain.getAltitude()),
+                forecast.getWindSpeed(),
+                applyDeaconWindProfile(forecast.getWindSpeed(), mountain.getAltitude())
         );
         return new MountainCardResponse(
                 mountain.getId(),

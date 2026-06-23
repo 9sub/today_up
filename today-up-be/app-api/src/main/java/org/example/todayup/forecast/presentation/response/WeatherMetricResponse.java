@@ -7,6 +7,8 @@ public record WeatherMetricResponse(
         PrecipitationType precipitationType,
         Sky sky,
         double surfaceTemperature,
-        double topTemperature
+        double topTemperature,
+        double surfaceWindSpeed,
+        double topWindSpeed
 ) {
 }
