@@ -6,6 +6,10 @@ spring:
     driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:com.mysql.cj.jdbc.Driver}
     username: ${SPRING_DATASOURCE_USERNAME:todayup}
     password: ${SPRING_DATASOURCE_PASSWORD:todayup_pw}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
   jpa:
     hibernate:
       ddl-auto: update
@@ -44,6 +48,9 @@ app:
     root-path: ${APP_STORAGE_ROOT_PATH:storage}
 
 ai:
+  packing:
+    cache:
+      ttl: ${AI_PACKING_CACHE_TTL:PT4H}
   openai:
     api-key: ${GMS_KEY:${OPENAI_API_KEY:}}
     base-url: ${OPENAI_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}

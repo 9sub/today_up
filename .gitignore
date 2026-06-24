@@ -1,6 +1,8 @@
 .pnpm-store/
+
+.env
+
 */package-lock.json
 */.env
 
 today-up-be/tools/__pycache__
-.env

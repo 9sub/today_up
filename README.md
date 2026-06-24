@@ -12,9 +12,11 @@ docker compose up --build
 
 백엔드 스키마 생성이 끝나면 `today-up-be/initdb/99_all.sql`이 자동으로 실행되어 로컬 초기 데이터가 적재됩니다.
 이후 `POST /api/dev/forecasts/seed-all`도 자동 실행되어 개발용 예보 데이터가 적재됩니다.
+AI 준비물 추천 결과는 Redis에 캐시되며 기본 TTL은 4시간입니다. 필요하면 `AI_PACKING_CACHE_TTL=PT6H`처럼 조정할 수 있습니다.
 
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:18081
+- Redis: localhost:16379
 - Swagger UI: http://localhost:18081/swagger-ui
 - Grafana: http://localhost:13000
 - Prometheus: http://localhost:19090

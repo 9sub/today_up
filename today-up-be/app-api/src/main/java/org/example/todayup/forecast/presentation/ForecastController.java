@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
 import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.forecast.presentation.response.CourseCardSummaryResponse;
 import org.example.todayup.forecast.presentation.response.CourseOptionResponse;
@@ -78,5 +79,16 @@ public class ForecastController {
             @RequestParam(defaultValue = "false") boolean altitudeCorrection
     ) {
         return ResponseEntity.ok(forecastService.getCourseForecast(courseId, startDateTime, altitudeCorrection));
+    }
+
+    @GetMapping("/card/course/{courseId}/packing-recommendation")
+    public ResponseEntity<PackingRecommendationResponse> getPackingRecommendation(
+            @PathVariable Long courseId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime startDateTime,
+            @RequestParam(defaultValue = "false") boolean altitudeCorrection
+    ) {
+        return ResponseEntity.ok(forecastService.getPackingRecommendation(courseId, startDateTime, altitudeCorrection));
     }
 }

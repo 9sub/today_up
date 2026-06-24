@@ -1,32 +1,131 @@
 package org.example.todayup.ai.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.client.OpenAiPackingRecommendationClient;
 import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class PackingRecommendationService {
 
+    private static final DateTimeFormatter CACHE_DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
+
     private final OpenAiPackingRecommendationClient openAiPackingRecommendationClient;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+    private final Duration cacheTtl;
+
+    public PackingRecommendationService(
+            OpenAiPackingRecommendationClient openAiPackingRecommendationClient,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider,
+            @Value("${ai.packing.cache.ttl:PT4H}") Duration cacheTtl
+    ) {
+        this.openAiPackingRecommendationClient = openAiPackingRecommendationClient;
+        this.redisTemplate = redisTemplateProvider.getIfAvailable();
+        this.objectMapper = JsonMapper.builder().findAndAddModules().build();
+        this.cacheTtl = cacheTtl;
+    }
 
     public PackingRecommendationResponse recommend(PackingRecommendationRequest request) {
         PackingRecommendationResponse fallback = createFallbackRecommendation(request);
+        String cacheKey = createCacheKey(request);
+        PackingRecommendationResponse cached = findCachedRecommendation(cacheKey);
+        if (cached != null && hasRecommendation(cached)) {
+            log.debug("AI packing recommendation cache hit. cacheKey={}", cacheKey);
+            return cached;
+        }
+
         try {
-            return openAiPackingRecommendationClient.generate(request)
+            PackingRecommendationResponse recommendation = openAiPackingRecommendationClient.generate(request)
                     .filter(this::hasRecommendation)
                     .orElse(fallback);
+            if (isAiRecommendation(recommendation)) {
+                cacheRecommendation(cacheKey, recommendation);
+            }
+            return recommendation;
         } catch (RuntimeException exception) {
             log.warn("Failed to generate AI packing recommendation. courseName={}, reason={}",
                     request.courseName(), exception.getMessage());
             return fallback;
         }
+    }
+
+    private String createCacheKey(PackingRecommendationRequest request) {
+        LocalDateTime normalizedStartDateTime = request.startDateTime() == null
+                ? LocalDateTime.now()
+                : request.startDateTime();
+        String date = normalizedStartDateTime.format(CACHE_DATE_FORMATTER);
+        return "ai-packing:%s:%s:%s:%s".formatted(
+                request.courseId(),
+                date,
+                toTimeBucket(normalizedStartDateTime),
+                request.altitudeCorrectionApplied()
+        );
+    }
+
+    private String toTimeBucket(LocalDateTime dateTime) {
+        int hour = dateTime.getHour();
+        if (hour < 6) {
+            return "night";
+        }
+        if (hour < 12) {
+            return "morning";
+        }
+        if (hour < 18) {
+            return "afternoon";
+        }
+        return "evening";
+    }
+
+    private PackingRecommendationResponse findCachedRecommendation(String cacheKey) {
+        if (redisTemplate == null) {
+            return null;
+        }
+        try {
+            String cachedValue = redisTemplate.opsForValue().get(cacheKey);
+            if (!StringUtils.hasText(cachedValue)) {
+                return null;
+            }
+            return objectMapper.readValue(cachedValue, PackingRecommendationResponse.class);
+        } catch (RuntimeException | JsonProcessingException exception) {
+            log.debug("Failed to read AI packing recommendation cache. cacheKey={}, reason={}",
+                    cacheKey, exception.getMessage());
+            return null;
+        }
+    }
+
+    private void cacheRecommendation(String cacheKey, PackingRecommendationResponse recommendation) {
+        if (redisTemplate == null) {
+            return;
+        }
+        try {
+            redisTemplate.opsForValue().set(
+                    cacheKey,
+                    objectMapper.writeValueAsString(recommendation),
+                    cacheTtl
+            );
+        } catch (RuntimeException | JsonProcessingException exception) {
+            log.debug("Failed to write AI packing recommendation cache. cacheKey={}, reason={}",
+                    cacheKey, exception.getMessage());
+        }
+    }
+
+    private boolean isAiRecommendation(PackingRecommendationResponse response) {
+        return response != null && "AI".equals(response.source());
     }
 
     private boolean hasRecommendation(PackingRecommendationResponse response) {

@@ -68,13 +68,11 @@ export interface CourseForecast {
 export default function useCourseForecast(
   courseId: Ref<number>,
   startDateTime: Ref<string>,
-  altitudeCorrection: Ref<boolean>,
 ) {
   return useApiQuery<CourseForecast>(
     computed(() => `/card/course/${courseId.value}/forecast`),
     computed(() => ({
       startDateTime: startDateTime.value,
-      altitudeCorrection: altitudeCorrection.value,
     })),
     {
       retry: 3,
