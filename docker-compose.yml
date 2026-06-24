@@ -1,0 +1,223 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: today-up-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: todayup
+      MYSQL_USER: todayup
+      MYSQL_PASSWORD: todayup_pw
+      MYSQL_ROOT_PASSWORD: root_pw
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --log-bin-trust-function-creators=1
+    ports:
+      - "13306:3306"
+    volumes:
+      - today-up-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mysql-exporter:
+    image: prom/mysqld-exporter:v0.15.1
+    container_name: today-up-mysql-exporter
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command:
+      - --config.my-cnf=/etc/mysql-exporter/.my.cnf
+    ports:
+      - "19104:9104"
+    volumes:
+      - ./today-up-be/monitoring/mysql-exporter/.my.cnf:/etc/mysql-exporter/.my.cnf:ro
+
+  api:
+    build:
+      context: ./today-up-be
+      dockerfile: Dockerfile
+      args:
+        MODULE: api
+    image: today-up-api:dev
+    container_name: today-up-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/todayup?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: todayup
+      SPRING_DATASOURCE_PASSWORD: todayup_pw
+      JWT_SECRET_KEY: qweiofjqewmiofqe3mifo130i2jen1390kf123r3efdf13f341f134f
+      GMS_KEY: ${GMS_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+      TZ: Asia/Seoul
+    ports:
+      - "18081:8080"
+    volumes:
+      - ./today-up-be/storage:/app/storage
+
+  worker:
+    build:
+      context: ./today-up-be
+      dockerfile: Dockerfile
+      args:
+        MODULE: worker
+    image: today-up-worker:dev
+    container_name: today-up-worker
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      seed-forecasts:
+        condition: service_completed_successfully
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/todayup?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: todayup
+      SPRING_DATASOURCE_PASSWORD: todayup_pw
+      KMA_API_KEY: ${KMA_API_KEY:-}
+      KMA_API_KEY_MOUNTAIN: ${KMA_API_KEY_MOUNTAIN:-${KMA_API_KEY:-}}
+      KMA_API_KEY_SHORT: ${KMA_API_KEY_SHORT:-${KMA_API_KEY:-}}
+      KMA_API_KEY_ULTRA: ${KMA_API_KEY_ULTRA:-${KMA_API_KEY:-}}
+      KMA_API_KEY_MIDTERM: ${KMA_API_KEY_MIDTERM:-${KMA_API_KEY:-}}
+      KMA_API_MIDTERM_TARGETS: ${KMA_API_MIDTERM_TARGETS:-11B00000:11B10101:수도권}
+      KMA_API_BASE_URL: ${KMA_API_BASE_URL:-https://apihub.kma.go.kr}
+      KMA_API_ULTRA_ROWS: ${KMA_API_ULTRA_ROWS:-1000}
+      KMA_API_SHORT_ROWS: ${KMA_API_SHORT_ROWS:-1500}
+      WORKER_ULTRA_SHORT_FORECAST_CRON: ${WORKER_ULTRA_SHORT_FORECAST_CRON:-0 5,15,25,35,45,55 * * * *}
+      TZ: Asia/Seoul
+    ports:
+      - "18082:8080"
+
+  frontend:
+    build:
+      context: ./today-up-fe
+      dockerfile: Dockerfile
+    image: today-up-frontend:dev
+    container_name: today-up-frontend
+    restart: unless-stopped
+    depends_on:
+      seed-forecasts:
+        condition: service_completed_successfully
+    ports:
+      - "5173:80"
+
+  init-data:
+    image: mysql:8.4
+    container_name: today-up-init-data
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      api:
+        condition: service_started
+    working_dir: /workspace
+    environment:
+      MYSQL_PWD: todayup_pw
+    command:
+      - sh
+      - -c
+      - |
+        for attempt in $$(seq 1 80); do
+          if mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'mountain', 'course', 'course_point')" | grep -q 5; then
+            break
+          fi
+          echo "Waiting for backend schema creation..."
+          sleep 3
+        done
+        if ! mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'mountain', 'course', 'course_point')" | grep -q 5; then
+          echo "Backend schema was not created in time." >&2
+          exit 1
+        fi
+        mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup < initdb/99_all.sql
+        echo "Local init data loaded into todayup at mysql:3306."
+    volumes:
+      - ./today-up-be/initdb:/workspace/initdb:ro
+
+  seed-forecasts:
+    image: curlimages/curl:8.10.1
+    container_name: today-up-seed-forecasts
+    restart: "no"
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+    entrypoint:
+      - /bin/sh
+      - -c
+    command:
+      - |
+        for attempt in $$(seq 1 80); do
+          if curl -fsS -X POST http://api:8080/api/dev/forecasts/seed-all; then
+            echo
+            echo "Dev forecast seed data loaded."
+            exit 0
+          fi
+          echo "Waiting for API forecast seed endpoint..."
+          sleep 3
+        done
+        echo "Failed to call forecast seed endpoint in time." >&2
+        exit 1
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: today-up-prometheus
+    restart: unless-stopped
+    depends_on:
+      - api
+      - worker
+      - mysql-exporter
+      - cadvisor
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    ports:
+      - "19090:9090"
+    volumes:
+      - ./today-up-be/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - today-up-prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: today-up-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "13000:3000"
+    volumes:
+      - ./today-up-be/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - today-up-grafana-data:/var/lib/grafana
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: today-up-cadvisor
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "18080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+volumes:
+  today-up-mysql-data:
+  today-up-prometheus-data:
+  today-up-grafana-data:

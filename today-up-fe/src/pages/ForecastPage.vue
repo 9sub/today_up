@@ -62,6 +62,15 @@ const recommendation = computed(() => {
   if (!data.value) return '선택한 코스의 산행 날씨를 확인해 보세요.';
   return altitudeCorrection.value ? data.value.adjustedRecommendComment : data.value.recommendComment;
 });
+const aiPackingRecommendation = computed(() => data.value?.aiPackingRecommendation ?? null);
+const packingPreviewItems = computed(() => {
+  const recommendation = aiPackingRecommendation.value;
+  if (!recommendation) return [];
+  return [
+    ...recommendation.essentials.slice(0, 5),
+    ...recommendation.optionalItems.slice(0, 2),
+  ];
+});
 const formattedStart = computed(() => formatDateTime(data.value?.startDateTime ?? startDateTime.value));
 const sunrise = computed(() => (data.value?.sunrise ?? surfaceCard.value.sunrise ?? '--:--').slice(0, 5));
 const sunset = computed(() => (data.value?.sunset ?? surfaceCard.value.sunset ?? '--:--').slice(0, 5));
@@ -172,6 +181,31 @@ const heroCopyClass = css`
   }
 `;
 
+const packingBarClass = css`
+  width: min(48rem, 100%);
+  margin-top: 0.46rem;
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  flex-wrap: wrap;
+`;
+
+const packingLabelClass = css`
+  color: var(--primary-normal);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-bold);
+`;
+
+const packingChipClass = css`
+  padding: 0.24rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid var(--grey-opacity-white-80);
+  background: var(--grey-opacity-40);
+  color: var(--grey-100);
+  font-size: 0.74rem;
+  line-height: 1;
+`;
+
 const toggleClass = css`
   display: inline-flex;
   align-items: center;
@@ -247,6 +281,7 @@ const coursePanelClass = css`
   position: relative;
   padding: 0.6rem;
   height: 31rem;
+   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto minmax(12rem, 1fr) auto;
   gap: 0.45rem;
@@ -269,7 +304,7 @@ const courseBgClass = css`
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(0.36rem);
+  filter: blur(0.02rem);
   opacity: 0.46;
   transform: scale(1.06);
   pointer-events: none;
@@ -702,6 +737,10 @@ const cardStatsClass = css`
           <p :class="eyebrowClass">{{ data?.mountainName ?? 'TODAY UP' }} · {{ formattedStart }}</p>
           <h1 :class="titleClass">{{ data?.courseName ?? '산행 예보' }}</h1>
           <p :class="heroCopyClass">{{ recommendation }}</p>
+          <div v-if="aiPackingRecommendation" :class="packingBarClass" :title="aiPackingRecommendation.summary">
+            <span :class="packingLabelClass">준비물 추천</span>
+            <span v-for="item in packingPreviewItems" :key="item" :class="packingChipClass">{{ item }}</span>
+          </div>
         </div>
         <button :class="toggleClass" type="button" @click="altitudeCorrection = !altitudeCorrection">
           <span :class="[switchClass, altitudeCorrection && switchOnClass]" />
