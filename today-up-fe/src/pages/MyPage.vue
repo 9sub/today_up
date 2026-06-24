@@ -1,17 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRouter } from 'vue-router';
 import { css } from '@emotion/css';
-import { validateAccessToken } from '../utils/utils';
-
-const router = useRouter();
-const isValidLogin = computed(() => validateAccessToken());
-
-const logout = () => {
-  localStorage.removeItem('accessToken');
-  sessionStorage.removeItem('accessToken');
-  router.push('/login');
-};
 
 const wrapperClass = css`
   display: flex;
@@ -27,25 +15,13 @@ const sectionClass = css`
   border-radius: 0.5rem;
   background: var(--grey-10);
 `;
-
-const buttonClass = css`
-  width: max-content;
-  border: 0;
-  border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
-  background: var(--primary-normal);
-  font-weight: var(--font-weight-bold);
-`;
 </script>
 
 <template>
   <main :class="wrapperClass">
     <section :class="sectionClass">
       <h1>마이페이지</h1>
-      <p v-if="isValidLogin">로그인 정보가 확인되었습니다.</p>
-      <p v-else>로그인 유효 기간이 지났습니다.</p>
-      <button v-if="isValidLogin" :class="buttonClass" @click="logout">로그아웃</button>
-      <button v-else :class="buttonClass" @click="router.push('/login')">로그인하기</button>
+      <p>최근 이용 내역이 표시됩니다.</p>
     </section>
     <section :class="sectionClass">
       <h2>최근 산행</h2>

@@ -8,7 +8,7 @@ const router = useRouter();
 
 const isForecastPage = computed(() => route.path.includes('/forecast'));
 const isBackgroundPage = computed(() =>
-  ['/alert', '/login'].some((path) => route.path.includes(path)),
+  ['/alert'].some((path) => route.path.includes(path)),
 );
 
 const headerClass = computed(
@@ -95,7 +95,6 @@ const iconButtonClass = css`
         <RouterLink :class="linkClass" to="/forecast">예보</RouterLink>
         <RouterLink :class="linkClass" to="/alert">특보</RouterLink>
         <!-- <RouterLink :class="linkClass" to="/report">제보</RouterLink> -->
-        <RouterLink :class="linkClass" to="/login">내 정보</RouterLink>
       </div>
     </nav>
   </header>
