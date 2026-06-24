@@ -7,6 +7,7 @@ public record CourseDetailResponse(
         Long id,
         Long mountainId,
         String mountainName,
+        String mountainImageUrl,
         String name,
         Level level,
         double totalDistance,

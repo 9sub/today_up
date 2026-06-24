@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.example.todayup.exception.TodayUpException;
@@ -115,6 +116,13 @@ public class DevForecastSeedService {
             }
             mountains.put(mountain.getId(), mountain);
             addGrid(grids, mountain.getGridEntity());
+            for (CourseEntity course : courseJpaRepository.findAllByMountainEntityIdOrderByNameAsc(mountain.getId())) {
+                List<CoursePointEntity> points = coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(course.getId());
+                if (!points.isEmpty()) {
+                    addGrid(grids, points.get(0).getGridEntity());
+                    addGrid(grids, points.get(points.size() - 1).getGridEntity());
+                }
+            }
         }
 
         int forecastCount = 0;
@@ -177,7 +185,7 @@ public class DevForecastSeedService {
         boolean rainyWindow = hourOffset % 31 >= 15 && hourOffset % 31 <= 17;
         boolean cloudyWindow = hour >= 12 && hour <= 16;
         double temperature = roundOneDecimal(18.0 + (hour % 8) * 0.8 + (grid.getId() % 5));
-        double windSpeed = roundOneDecimal(1.2 + (hourOffset % 6) * 0.7);
+        double windSpeed = roundOneDecimal(0.8 + (hourOffset % 6) * 0.45 + (grid.getId() % 9) * 0.35);
         double humidity = 55.0 + (hourOffset % 5) * 6.0;
 
         return ForecastEntity.builder()

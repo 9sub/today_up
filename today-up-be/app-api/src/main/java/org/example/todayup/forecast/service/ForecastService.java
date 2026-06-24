@@ -134,6 +134,68 @@ public class ForecastService {
 
     @Transactional(readOnly = true)
     public CourseForecastResponse getCourseForecast(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+        CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
+        AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
+        ForecastCardResponse adjustedArrivalCard = toForecastCard(
+                "고도 보정 정상",
+                context.arrivalForecast(),
+                context.sunTime(),
+                context.dailyTemperature(),
+                arrivalAdjustment
+        );
+
+        return new CourseForecastResponse(
+                context.startCard(),
+                context.arrivalCard(),
+                adjustedArrivalCard,
+                context.descentCard(),
+                context.course().getAltitude(),
+                createRecommendComment(context.orderedForecasts()),
+                createAdjustedRecommendComment(context.arrivalForecast(), arrivalAdjustment),
+                context.mountain().getId(),
+                context.mountain().getName(),
+                context.course().getId(),
+                context.course().getName(),
+                getImageUrl(context.course().getImageEntity()),
+                getImageUrl(context.mountain().getImageEntity()),
+                context.startAt(),
+                context.arrivalAt(),
+                context.descentAt(),
+                context.sunTime() == null ? null : context.sunTime().getSunrise(),
+                context.sunTime() == null ? null : context.sunTime().getSunset(),
+                altitudeCorrection,
+                context.hourlyForecasts(),
+                null
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PackingRecommendationResponse getPackingRecommendation(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+        CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
+        AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
+        ForecastCardResponse adjustedArrivalCard = toForecastCard(
+                "고도 보정 정상",
+                context.arrivalForecast(),
+                context.sunTime(),
+                context.dailyTemperature(),
+                arrivalAdjustment
+        );
+        ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : context.arrivalCard();
+
+        return packingRecommendationService.recommend(
+                createPackingRecommendationRequest(
+                        context.course(),
+                        context.mountain(),
+                        context.startAt(),
+                        altitudeCorrection,
+                        context.startCard(),
+                        packingArrivalCard,
+                        context.descentCard()
+                )
+        );
+    }
+
+    private CourseForecastContext createCourseForecastContext(Long courseId, LocalDateTime startDateTime) {
         CourseEntity course = courseJpaRepository.findById(courseId)
                 .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
         MountainEntity mountain = course.getMountainEntity();
@@ -171,59 +233,67 @@ public class ForecastService {
         ForecastEntity descentForecast = findForecastAtOrAfter(surfaceForecasts, descentAt);
         SunTimeEntity sunTime = findSunTime(mountain, startAt.toLocalDate()).orElse(null);
         DailyTemperatureEntity dailyTemperature = findDailyTemperature(surfaceGrid, startAt.toLocalDate()).orElse(null);
-        AltitudeAdjustment arrivalAdjustment = altitudeCorrection
-                ? createAltitudeAdjustment(arrivalForecast, course.getAltitude())
-                : AltitudeAdjustment.none();
 
         ForecastCardResponse startCard = toForecastCard("출발", startForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
         ForecastCardResponse arrivalCard = toForecastCard("정상", arrivalForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
-        ForecastCardResponse adjustedArrivalCard = toForecastCard("고도 보정 정상", arrivalForecast, sunTime, dailyTemperature, arrivalAdjustment);
         ForecastCardResponse descentCard = toForecastCard("하산", descentForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
-        ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : arrivalCard;
-        PackingRecommendationResponse aiPackingRecommendation = packingRecommendationService.recommend(
-                createPackingRecommendationRequest(course, mountain, startAt, startCard, packingArrivalCard, descentCard)
-        );
 
-        return new CourseForecastResponse(
-                startCard,
-                arrivalCard,
-                adjustedArrivalCard,
-                descentCard,
-                course.getAltitude(),
-                createRecommendComment(orderedForecasts),
-                createAdjustedRecommendComment(arrivalForecast, arrivalAdjustment),
-                mountain.getId(),
-                mountain.getName(),
-                course.getId(),
-                course.getName(),
-                getImageUrl(course.getImageEntity()),
-                getImageUrl(mountain.getImageEntity()),
+        return new CourseForecastContext(
+                course,
+                mountain,
                 startAt,
                 arrivalAt,
                 descentAt,
-                sunTime == null ? null : sunTime.getSunrise(),
-                sunTime == null ? null : sunTime.getSunset(),
-                altitudeCorrection,
+                startCard,
+                arrivalCard,
+                descentCard,
+                arrivalForecast,
+                sunTime,
+                dailyTemperature,
+                orderedForecasts,
                 hourlyForecasts,
-                aiPackingRecommendation
+                surfaceGrid,
+                summitGrid
         );
+    }
+
+    private record CourseForecastContext(
+            CourseEntity course,
+            MountainEntity mountain,
+            LocalDateTime startAt,
+            LocalDateTime arrivalAt,
+            LocalDateTime descentAt,
+            ForecastCardResponse startCard,
+            ForecastCardResponse arrivalCard,
+            ForecastCardResponse descentCard,
+            ForecastEntity arrivalForecast,
+            SunTimeEntity sunTime,
+            DailyTemperatureEntity dailyTemperature,
+            List<ForecastEntity> orderedForecasts,
+            List<ForecastResponse> hourlyForecasts,
+            GridEntity surfaceGrid,
+            GridEntity summitGrid
+    ) {
     }
 
     private PackingRecommendationRequest createPackingRecommendationRequest(
             CourseEntity course,
             MountainEntity mountain,
             LocalDateTime startAt,
+            boolean altitudeCorrection,
             ForecastCardResponse startCard,
             ForecastCardResponse arrivalCard,
             ForecastCardResponse descentCard
     ) {
         return new PackingRecommendationRequest(
+                course.getId(),
                 mountain.getName(),
                 course.getName(),
                 course.getAltitude(),
                 course.getTotalDistance(),
                 course.getTotalDuration(),
                 startAt,
+                altitudeCorrection,
                 toPackingForecastSnapshot(startCard),
                 toPackingForecastSnapshot(arrivalCard),
                 toPackingForecastSnapshot(descentCard)

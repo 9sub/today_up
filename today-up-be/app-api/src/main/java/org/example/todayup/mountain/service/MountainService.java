@@ -73,6 +73,7 @@ public class MountainService {
                 course.getId(),
                 mountain.getId(),
                 mountain.getName(),
+                getImageUrl(mountain.getImageEntity()),
                 course.getName(),
                 course.getLevel(),
                 course.getTotalDistance(),

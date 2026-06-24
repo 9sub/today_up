@@ -3,8 +3,26 @@ import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { css } from '@emotion/css';
 import useCourseForecast from '../composables/useCourseForecast';
-import type { ForecastCardData } from '../composables/useCourseForecast';
+import useApiQuery from '../composables/useApiQuery';
 import bgFixed from '../assets/Bg-fixed.png';
+
+interface CourseDetail {
+  id: number;
+  mountainId: number;
+  mountainName: string;
+  mountainImageUrl: string | null;
+  name: string;
+  altitude: number;
+  imageUrl: string | null;
+}
+
+interface PackingRecommendation {
+  summary: string;
+  essentials: string[];
+  optionalItems: string[];
+  cautionItems: string[];
+  source: string;
+}
 
 const route = useRoute();
 const courseId = computed(() => Number(route.query.courseId ?? 0));
@@ -16,53 +34,56 @@ const startDateTime = computed(() => {
   start.setMinutes(0, 0, 0);
   return start.toISOString();
 });
-const forecastQuery = useCourseForecast(courseId, startDateTime, altitudeCorrection);
-
-const fallbackCard: ForecastCardData = {
-  dateTime: new Date().toISOString(),
-  hikingActivity: '좋음',
-  temperature: 22,
-  apparentTemperature: 21,
-  temperatureDescription: '쾌적한 기온입니다.',
-  precipitation: '0.0mm',
-  probabilityDescription: '강수 가능성 낮음',
-  precipitationType: 'NONE',
-  sky: 'SUNNY',
-  skyDescription: '맑음',
-  windSpeed: 1.2,
-  windSpeedDescription: '약한 바람',
-  humidity: 55,
-  humidityDescription: '적정 습도',
-  highestTemperature: 26,
-  lowestTemperature: 17,
-  windDirection: '남서풍',
-};
+const forecastQuery = useCourseForecast(courseId, startDateTime);
+const courseDetailQuery = useApiQuery<CourseDetail>(
+  computed(() => `/api/courses/${courseId.value}`),
+  {},
+  {
+    retry: 1,
+    enabled: computed(() => !!courseId.value),
+    staleTime: 1000 * 60 * 10,
+  },
+);
+const packingRecommendationQuery = useApiQuery<PackingRecommendation>(
+  computed(() => `/card/course/${courseId.value}/packing-recommendation`),
+  computed(() => ({
+    startDateTime: startDateTime.value,
+    altitudeCorrection: altitudeCorrection.value,
+  })),
+  {
+    retry: 1,
+    enabled: computed(() => !!courseId.value),
+    placeholderData: (prev: PackingRecommendation | undefined) => prev,
+  },
+);
 
 const data = computed(() => forecastQuery.data.value);
-const courseHeroImageUrl = computed(() => data.value?.courseImageUrl ?? null);
-const mountainHeroImageUrl = computed(() => data.value?.mountainImageUrl ?? null);
+const courseDetail = computed(() => courseDetailQuery.data.value);
+const mountainName = computed(() => data.value?.mountainName ?? courseDetail.value?.mountainName ?? 'TODAY UP');
+const courseName = computed(() => data.value?.courseName ?? courseDetail.value?.name ?? '산행 예보');
+const courseAltitude = computed(() => data.value?.courseAltitude ?? courseDetail.value?.altitude ?? null);
+const courseHeroImageUrl = computed(() => data.value?.courseImageUrl ?? courseDetail.value?.imageUrl ?? null);
+const mountainHeroImageUrl = computed(() => data.value?.mountainImageUrl ?? courseDetail.value?.mountainImageUrl ?? null);
 const selectedArrivalCard = computed(() => {
-  if (!data.value) return fallbackCard;
+  if (!data.value) return null;
   return altitudeCorrection.value ? data.value.adjustedArrivalCard : data.value.arrivalCard;
 });
 const displayCards = computed(() => [
-  { key: 'start', title: '시작', marker: 'START', dateTime: data.value?.startDateTime, card: data.value?.startCard ?? fallbackCard },
+  { key: 'start', title: '시작', marker: 'START', dateTime: data.value?.startDateTime, card: data.value?.startCard ?? null },
   { key: 'arrival', title: altitudeCorrection.value ? '조정 정상' : '정상', marker: 'TOP', dateTime: data.value?.arrivalDateTime, card: selectedArrivalCard.value },
-  { key: 'descent', title: '하산', marker: 'DOWN', dateTime: data.value?.descentDateTime, card: data.value?.descentCard ?? fallbackCard },
+  { key: 'descent', title: '하산', marker: 'DOWN', dateTime: data.value?.descentDateTime, card: data.value?.descentCard ?? null },
 ]);
-const surfaceCard = computed(() => data.value?.startCard ?? fallbackCard);
-const summitCard = computed(() => selectedArrivalCard.value ?? fallbackCard);
-const maxTemperature = computed(() => Math.max(surfaceCard.value.temperature, summitCard.value.temperature, 1));
-const maxWindSpeed = computed(() => Math.max(surfaceCard.value.windSpeed, summitCard.value.windSpeed, 1));
-const surfaceTempHeight = computed(() => Math.max(16, Math.round((surfaceCard.value.temperature / maxTemperature.value) * 100)));
-const summitTempHeight = computed(() => Math.max(16, Math.round((summitCard.value.temperature / maxTemperature.value) * 100)));
-const surfaceWindWidth = computed(() => Math.max(12, Math.round((surfaceCard.value.windSpeed / maxWindSpeed.value) * 100)));
-const summitWindWidth = computed(() => Math.max(12, Math.round((summitCard.value.windSpeed / maxWindSpeed.value) * 100)));
+const surfaceCard = computed(() => data.value?.startCard ?? null);
+const summitCard = computed(() => selectedArrivalCard.value ?? null);
+const surfaceTempHeight = computed(() => surfaceCard.value ? temperatureHeight(surfaceCard.value.temperature) : 16);
+const summitTempHeight = computed(() => summitCard.value ? temperatureHeight(summitCard.value.temperature) : 16);
+const surfaceWindWidth = computed(() => surfaceCard.value ? windWidth(surfaceCard.value.windSpeed) : 12);
+const summitWindWidth = computed(() => summitCard.value ? windWidth(summitCard.value.windSpeed) : 12);
 const recommendation = computed(() => {
   if (!data.value) return '선택한 코스의 산행 날씨를 확인해 보세요.';
   return altitudeCorrection.value ? data.value.adjustedRecommendComment : data.value.recommendComment;
 });
-const aiPackingRecommendation = computed(() => data.value?.aiPackingRecommendation ?? null);
+const aiPackingRecommendation = computed(() => packingRecommendationQuery.data.value ?? null);
 const packingPreviewItems = computed(() => {
   const recommendation = aiPackingRecommendation.value;
   if (!recommendation) return [];
@@ -72,8 +93,8 @@ const packingPreviewItems = computed(() => {
   ];
 });
 const formattedStart = computed(() => formatDateTime(data.value?.startDateTime ?? startDateTime.value));
-const sunrise = computed(() => (data.value?.sunrise ?? surfaceCard.value.sunrise ?? '--:--').slice(0, 5));
-const sunset = computed(() => (data.value?.sunset ?? surfaceCard.value.sunset ?? '--:--').slice(0, 5));
+const sunrise = computed(() => (data.value?.sunrise ?? surfaceCard.value?.sunrise ?? '--:--').slice(0, 5));
+const sunset = computed(() => (data.value?.sunset ?? surfaceCard.value?.sunset ?? '--:--').slice(0, 5));
 
 function formatDateTime(value: string) {
   const date = new Date(value);
@@ -85,6 +106,17 @@ function formatHour(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '--:--';
   return `${String(date.getHours()).padStart(2, '0')}:00`;
+}
+
+function windWidth(windSpeed: number) {
+  return Math.min(100, Math.max(12, Math.round((windSpeed / 12) * 100)));
+}
+
+function temperatureHeight(temperature: number) {
+  const minTemperature = -15;
+  const maxTemperature = 35;
+  const ratio = (temperature - minTemperature) / (maxTemperature - minTemperature);
+  return Math.min(100, Math.max(16, Math.round(ratio * 100)));
 }
 
 function activityClass(activity: string) {
@@ -556,12 +588,13 @@ const windFillClass = css`
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  min-width: 3.4rem;
-  padding-right: 0.6rem;
+  min-width: 0;
+  padding-right: 0.42rem;
   box-sizing: border-box;
   color: var(--grey-0);
-  font-size: var(--font-size-caption);
+  font-size: 0.68rem;
   font-weight: var(--font-weight-bold);
+  white-space: nowrap;
 `;
 
 const routeLineClass = css`
@@ -734,8 +767,8 @@ const cardStatsClass = css`
     <section :class="screenClass">
       <header :class="topClass">
         <div>
-          <p :class="eyebrowClass">{{ data?.mountainName ?? 'TODAY UP' }} · {{ formattedStart }}</p>
-          <h1 :class="titleClass">{{ data?.courseName ?? '산행 예보' }}</h1>
+          <p :class="eyebrowClass">{{ mountainName }} · {{ formattedStart }}</p>
+          <h1 :class="titleClass">{{ courseName }}</h1>
           <p :class="heroCopyClass">{{ recommendation }}</p>
           <div v-if="aiPackingRecommendation" :class="packingBarClass" :title="aiPackingRecommendation.summary">
             <span :class="packingLabelClass">준비물 추천</span>
@@ -755,13 +788,13 @@ const cardStatsClass = css`
           <div :class="courseContentClass">
             <div :class="courseHeadingClass">
               <div>
-                <h2>{{ data?.mountainName ?? '선택한 산' }}</h2>
-                <p>{{ data?.courseName ?? '코스 정보' }}</p>
+                <h2>{{ mountainName === 'TODAY UP' ? '선택한 산' : mountainName }}</h2>
+                <p>{{ courseName === '산행 예보' ? '코스 정보' : courseName }}</p>
               </div>
-              <span :class="activityClass(surfaceCard.hikingActivity)">{{ surfaceCard.hikingActivity }}</span>
+              <span v-if="surfaceCard" :class="activityClass(surfaceCard.hikingActivity)">{{ surfaceCard.hikingActivity }}</span>
             </div>
             <div :class="courseImageShellClass">
-              <img v-if="courseHeroImageUrl" :class="courseVisualClass" :src="courseHeroImageUrl" :alt="data?.courseName ?? '코스 지도'" />
+              <img v-if="courseHeroImageUrl" :class="courseVisualClass" :src="courseHeroImageUrl" :alt="courseName" />
             </div>
             <div :class="sunClass">
               <div :class="metricClass">
@@ -774,15 +807,15 @@ const cardStatsClass = css`
               </div>
               <div :class="metricClass">
                 <span>고도</span>
-                <strong>{{ data?.courseAltitude ?? '-' }}m</strong>
+                <strong>{{ courseAltitude ?? '-' }}m</strong>
               </div>
               <div :class="metricClass">
                 <span>최저/최고</span>
-                <strong>{{ surfaceCard.lowestTemperature }}°/{{ surfaceCard.highestTemperature }}°</strong>
+                <strong>{{ surfaceCard ? `${surfaceCard.lowestTemperature}°/${surfaceCard.highestTemperature}°` : '--' }}</strong>
               </div>
               <div :class="metricClass">
                 <span>날씨</span>
-                <strong>{{ surfaceCard.skyDescription }}</strong>
+                <strong>{{ surfaceCard?.skyDescription ?? '--' }}</strong>
               </div>
             </div>
           </div>
@@ -792,8 +825,8 @@ const cardStatsClass = css`
           <section :class="comparePanelClass">
             <div :class="panelTitleClass">
               <div>
-                <h2>{{ data?.mountainName ?? '산' }} 정상 · 산 아래 비교</h2>
-                <p>{{ data?.courseName ?? '선택 코스' }} 기준 온도와 바람</p>
+                <h2>{{ mountainName === 'TODAY UP' ? '산' : mountainName }} 정상 · 산 아래 비교</h2>
+                <p>{{ courseName === '산행 예보' ? '선택 코스' : courseName }} 기준 온도와 바람</p>
               </div>
             </div>
 
@@ -801,8 +834,8 @@ const cardStatsClass = css`
               <div :class="barChartClass">
                 <p>기온</p>
                 <div :class="barsClass">
-                  <div :class="[barClass, surfaceBarClass]" :style="{ height: `${surfaceTempHeight}%` }">{{ surfaceCard.temperature }}°</div>
-                  <div :class="[barClass, summitBarClass]" :style="{ height: `${summitTempHeight}%` }">{{ summitCard.temperature }}°</div>
+                  <div :class="[barClass, surfaceBarClass]" :style="{ height: `${surfaceTempHeight}%` }">{{ surfaceCard ? `${surfaceCard.temperature}°` : '--' }}</div>
+                  <div :class="[barClass, summitBarClass]" :style="{ height: `${summitTempHeight}%` }">{{ summitCard ? `${summitCard.temperature}°` : '--' }}</div>
                 </div>
                 <div :class="chartLabelsClass">
                   <span>산 아래</span>
@@ -816,13 +849,13 @@ const cardStatsClass = css`
                   <div :class="windRowClass">
                     <span>산 아래</span>
                     <div :class="windTrackClass">
-                      <div :class="[windFillClass, surfaceBarClass]" :style="{ width: `${surfaceWindWidth}%` }">{{ surfaceCard.windSpeed }}m/s</div>
+                      <div :class="[windFillClass, surfaceBarClass]" :style="{ width: `${surfaceWindWidth}%` }">{{ surfaceCard ? `${surfaceCard.windSpeed}m/s` : '--' }}</div>
                     </div>
                   </div>
                   <div :class="windRowClass">
                     <span>정상</span>
                     <div :class="windTrackClass">
-                      <div :class="[windFillClass, summitBarClass]" :style="{ width: `${summitWindWidth}%` }">{{ summitCard.windSpeed }}m/s</div>
+                      <div :class="[windFillClass, summitBarClass]" :style="{ width: `${summitWindWidth}%` }">{{ summitCard ? `${summitCard.windSpeed}m/s` : '--' }}</div>
                     </div>
                   </div>
                 </div>
@@ -837,19 +870,19 @@ const cardStatsClass = css`
                   <div :class="markerClass">{{ item.marker }}</div>
                   <div :class="cardTitleClass">
                     <h3>{{ item.title }}</h3>
-                    <p>{{ formatHour(item.dateTime ?? item.card.dateTime) }} · {{ item.card.skyDescription }}</p>
+                    <p>{{ item.card ? `${formatHour(item.dateTime ?? item.card.dateTime)} · ${item.card.skyDescription}` : '예보 로딩 중' }}</p>
                   </div>
                 </div>
                 <div :class="tempWrapClass">
-                  <strong :class="tempClass">{{ item.card.temperature }}°</strong>
-                  <span :class="activityClass(item.card.hikingActivity)">{{ item.card.hikingActivity }}</span>
+                  <strong :class="tempClass">{{ item.card ? `${item.card.temperature}°` : '--' }}</strong>
+                  <span v-if="item.card" :class="activityClass(item.card.hikingActivity)">{{ item.card.hikingActivity }}</span>
                 </div>
               </div>
               <div :class="cardStatsClass">
-                <p>체감<strong>{{ item.card.apparentTemperature }}°</strong></p>
-                <p>강수<strong>{{ item.card.precipitation }}</strong></p>
-                <p>바람<strong>{{ item.card.windSpeed }}m/s</strong></p>
-                <p>습도<strong>{{ item.card.humidity }}%</strong></p>
+                <p>체감<strong>{{ item.card ? `${item.card.apparentTemperature}°` : '--' }}</strong></p>
+                <p>강수<strong>{{ item.card?.precipitation ?? '--' }}</strong></p>
+                <p>바람<strong>{{ item.card ? `${item.card.windSpeed}m/s` : '--' }}</strong></p>
+                <p>습도<strong>{{ item.card ? `${item.card.humidity}%` : '--' }}</strong></p>
               </div>
             </article>
           </div>
