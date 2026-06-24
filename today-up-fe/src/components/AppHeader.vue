@@ -87,7 +87,7 @@ const iconButtonClass = css`
         <h1 class="forecast-title">일기 예보</h1>
       </template>
       <button v-else :class="logoClass" @click="router.push('/')">
-        TodayUP
+        오늘오름
       </button>
 
       <div :class="navListClass">
