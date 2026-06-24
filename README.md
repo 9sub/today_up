@@ -2,6 +2,20 @@
 
 _수환, 예린_
 
+## Docker 실행
+
+루트 디렉터리에서 백엔드, 워커, 프론트엔드, MySQL, 모니터링 스택을 함께 실행합니다.
+
+```bash
+docker compose up --build
+```
+
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:18081
+- Swagger UI: http://localhost:18081/swagger-ui
+- Grafana: http://localhost:13000
+- Prometheus: http://localhost:19090
+
 ## 일지
 
 <a href = "https://far-jasmine-972.notion.site/DAY1_0515-361b7a564739808e9d22f9c7cfead6bf?source=copy_link">1주차(2026.05.15)</a>
