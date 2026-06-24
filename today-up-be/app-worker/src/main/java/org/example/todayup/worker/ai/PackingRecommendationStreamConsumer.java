@@ -148,12 +148,16 @@ public class PackingRecommendationStreamConsumer {
             if (recommendation != null) {
                 aiGenerateSuccessCounter.increment();
                 cacheRecommendation(cacheKey, recommendation);
+            } else {
+                cacheRecommendation(cacheKey, createErrorRecommendation("AI 준비물 추천을 생성하지 못했습니다. API 키나 외부 API 응답을 확인하세요."));
             }
             acknowledge(record);
         } catch (RuntimeException | JsonProcessingException exception) {
             aiGenerateErrorCounter.increment();
             log.warn("Failed to process AI packing recommendation stream event. recordId={}, reason={}",
                     record.getId(), exception.getMessage());
+            cacheRecommendation(cacheKey, createErrorRecommendation("AI 준비물 추천 외부 API 호출에 실패했습니다: " + exception.getMessage()));
+            acknowledge(record);
         }
     }
 
@@ -194,6 +198,16 @@ public class PackingRecommendationStreamConsumer {
         return response != null
                 && response.essentials() != null
                 && !response.essentials().isEmpty();
+    }
+
+    private PackingRecommendationResponse createErrorRecommendation(String message) {
+        return new PackingRecommendationResponse(
+                message,
+                List.of(),
+                List.of(),
+                List.of(),
+                "AI_ERROR"
+        );
     }
 
     private Counter createCounter(MeterRegistry meterRegistry, String result) {

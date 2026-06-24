@@ -6,13 +6,10 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
-import org.example.todayup.ai.PackingForecastSnapshot;
 import org.example.todayup.ai.PackingRecommendationCacheKeys;
 import org.example.todayup.ai.PackingRecommendationRequest;
 import org.example.todayup.ai.PackingRecommendationResponse;
@@ -60,17 +57,24 @@ public class PackingRecommendationService {
     }
 
     public PackingRecommendationResponse recommend(PackingRecommendationRequest request) {
-        PackingRecommendationResponse fallback = createFallbackRecommendation(request);
         String cacheKey = PackingRecommendationCacheKeys.create(request);
         PackingRecommendationResponse cached = findCachedRecommendation(cacheKey);
-        if (cached != null && hasRecommendation(cached)) {
+        if (cached != null && isResolved(cached)) {
             log.debug("AI packing recommendation cache hit. cacheKey={}", cacheKey);
             return cached;
         }
 
-        publishAiRecommendationTrigger(cacheKey, request);
+        if (!isPending(cached)) {
+            boolean published = publishAiRecommendationTrigger(cacheKey, request);
+            if (published) {
+                return createPendingRecommendation();
+            }
+            fallbackCounter.increment();
+            return createErrorRecommendation("AI 준비물 추천 요청을 큐에 등록하지 못했습니다.");
+        }
+
         fallbackCounter.increment();
-        return fallback;
+        return cached;
     }
 
     private PackingRecommendationResponse findCachedRecommendation(String cacheKey) {
@@ -97,14 +101,19 @@ public class PackingRecommendationService {
         }
     }
 
-    private void publishAiRecommendationTrigger(String cacheKey, PackingRecommendationRequest request) {
+    private boolean publishAiRecommendationTrigger(String cacheKey, PackingRecommendationRequest request) {
         if (!cacheEnabled) {
-            return;
+            return false;
         }
         if (redisTemplate == null) {
-            return;
+            return false;
         }
         try {
+            redisTemplate.opsForValue().set(
+                    cacheKey,
+                    objectMapper.writeValueAsString(createPendingRecommendation()),
+                    Duration.ofMinutes(2)
+            );
             redisTemplate.opsForStream().add(StreamRecords.newRecord()
                     .ofMap(Map.of(
                             "requestId", UUID.randomUUID().toString(),
@@ -114,17 +123,21 @@ public class PackingRecommendationService {
                     ))
                     .withStreamKey(streamKey));
             streamPublishCounter.increment();
+            return true;
         } catch (RuntimeException | JsonProcessingException exception) {
             streamPublishErrorCounter.increment();
             log.debug("Failed to publish AI packing recommendation trigger. cacheKey={}, reason={}",
                     cacheKey, exception.getMessage());
+            return false;
         }
     }
 
-    private boolean hasRecommendation(PackingRecommendationResponse response) {
-        return response != null
-                && response.essentials() != null
-                && !response.essentials().isEmpty();
+    private boolean isResolved(PackingRecommendationResponse response) {
+        return response != null && ("AI".equals(response.source()) || "AI_ERROR".equals(response.source()));
+    }
+
+    private boolean isPending(PackingRecommendationResponse response) {
+        return response != null && "PENDING".equals(response.source());
     }
 
     private Counter createCounter(MeterRegistry meterRegistry, String result) {
@@ -133,84 +146,23 @@ public class PackingRecommendationService {
                 .register(meterRegistry);
     }
 
-    private PackingRecommendationResponse createFallbackRecommendation(PackingRecommendationRequest request) {
-        List<PackingForecastSnapshot> snapshots = StreamSupport.nonNullList(
-                request.start(),
-                request.arrival(),
-                request.descent()
-        );
-        LinkedHashSet<String> essentials = new LinkedHashSet<>(List.of(
-                "등산화",
-                "충분한 물",
-                "간식",
-                "휴대폰 보조배터리"
-        ));
-        LinkedHashSet<String> optionalItems = new LinkedHashSet<>();
-        LinkedHashSet<String> cautionItems = new LinkedHashSet<>();
-
-        boolean hasRain = snapshots.stream().anyMatch(this::hasRain);
-        boolean hasStrongWind = snapshots.stream().anyMatch(snapshot -> snapshot.windSpeed() >= 8.0);
-        boolean hasWind = snapshots.stream().anyMatch(snapshot -> snapshot.windSpeed() >= 4.0);
-        boolean hasCold = snapshots.stream().anyMatch(snapshot -> snapshot.temperature() <= 5.0 || snapshot.apparentTemperature() <= 3.0);
-        boolean hasHeat = snapshots.stream().anyMatch(snapshot -> snapshot.temperature() >= 28.0);
-        boolean hasHighHumidity = snapshots.stream().anyMatch(snapshot -> snapshot.humidity() >= 85.0);
-
-        if (hasRain) {
-            essentials.add("방수 자켓");
-            essentials.add("배낭 방수 커버");
-            cautionItems.add("강수 예보가 있어 미끄럼 대비가 필요합니다.");
-        }
-        if (hasWind) {
-            essentials.add("방풍 자켓");
-        }
-        if (hasStrongWind) {
-            cautionItems.add("정상이나 능선 구간에서 강한 바람에 주의하세요.");
-        }
-        if (hasCold) {
-            essentials.add("보온 재킷");
-            optionalItems.add("장갑");
-            cautionItems.add("체감온도가 낮을 수 있어 보온 장비를 준비하세요.");
-        }
-        if (hasHeat) {
-            essentials.add("여분의 물");
-            optionalItems.add("모자");
-            cautionItems.add("기온이 높아 탈수와 온열 질환에 주의하세요.");
-        }
-        if (hasHighHumidity) {
-            optionalItems.add("여분 양말");
-            cautionItems.add("습도가 높아 땀 배출과 노면 미끄러움에 유의하세요.");
-        }
-        if (request.courseAltitude() >= 1000) {
-            optionalItems.add("얇은 겉옷");
-        }
-
+    private PackingRecommendationResponse createPendingRecommendation() {
         return new PackingRecommendationResponse(
-                "현재 예보를 기준으로 산행 기본 장비와 날씨 대응 장비를 추천했어요.",
-                new ArrayList<>(essentials),
-                new ArrayList<>(optionalItems),
-                new ArrayList<>(cautionItems),
-                "RULE_BASED"
+                "AI 준비물 추천을 생성 중입니다.",
+                List.of(),
+                List.of(),
+                List.of(),
+                "PENDING"
         );
     }
 
-    private boolean hasRain(PackingForecastSnapshot snapshot) {
-        return snapshot.precipitationType() != null
-                && !"NONE".equals(snapshot.precipitationType());
-    }
-
-    private static final class StreamSupport {
-
-        private StreamSupport() {
-        }
-
-        private static List<PackingForecastSnapshot> nonNullList(PackingForecastSnapshot... snapshots) {
-            List<PackingForecastSnapshot> result = new ArrayList<>();
-            for (PackingForecastSnapshot snapshot : snapshots) {
-                if (snapshot != null) {
-                    result.add(snapshot);
-                }
-            }
-            return result;
-        }
+    private PackingRecommendationResponse createErrorRecommendation(String message) {
+        return new PackingRecommendationResponse(
+                message,
+                List.of(),
+                List.of(),
+                List.of(),
+                "AI_ERROR"
+        );
     }
 }

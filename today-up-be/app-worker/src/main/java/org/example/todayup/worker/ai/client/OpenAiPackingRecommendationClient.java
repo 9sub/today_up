@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.PackingRecommendationRequest;
 import org.example.todayup.ai.PackingRecommendationResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +18,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
 @Component
+@Slf4j
 public class OpenAiPackingRecommendationClient {
 
     private static final String INSTRUCTIONS = """
@@ -57,7 +59,9 @@ public class OpenAiPackingRecommendationClient {
 
         String outputText = extractOutputText(parseResponse(responseBody));
         if (!StringUtils.hasText(outputText)) {
-            return Optional.empty();
+            log.warn("AI packing recommendation response did not contain message content. responsePreview={}",
+                    preview(responseBody));
+            throw new IllegalStateException("AI response did not contain message content.");
         }
         try {
             PackingRecommendationResponse recommendation = objectMapper.readValue(
@@ -88,7 +92,8 @@ public class OpenAiPackingRecommendationClient {
                                 "role", "user",
                                 "content", toJson(request)
                         )
-                )
+                ),
+                "response_format", Map.of("type", "json_object")
         );
     }
 
@@ -163,5 +168,16 @@ public class OpenAiPackingRecommendationClient {
             return trimmed.substring(3, trimmed.length() - 3).trim();
         }
         return trimmed;
+    }
+
+    private String preview(String text) {
+        if (text == null) {
+            return null;
+        }
+        String normalized = text.replaceAll("\\s+", " ").trim();
+        if (normalized.length() <= 500) {
+            return normalized;
+        }
+        return normalized.substring(0, 500) + "...";
     }
 }

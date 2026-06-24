@@ -21,7 +21,7 @@ interface PackingRecommendation {
   essentials: string[];
   optionalItems: string[];
   cautionItems: string[];
-  source: string;
+  source: 'AI' | 'PENDING' | 'AI_ERROR' | string;
 }
 
 const route = useRoute();
@@ -31,8 +31,8 @@ const startDateTime = computed(() => {
   const weekdayId = Math.max(Number(route.query.weekdayId ?? 1), 1);
   const start = new Date();
   start.setDate(start.getDate() + weekdayId - 1);
-  start.setMinutes(0, 0, 0);
-  return start.toISOString();
+  start.setSeconds(0, 0);
+  return formatLocalDateTime(start);
 });
 const forecastQuery = useCourseForecast(courseId, startDateTime);
 const courseDetailQuery = useApiQuery<CourseDetail>(
@@ -54,6 +54,7 @@ const packingRecommendationQuery = useApiQuery<PackingRecommendation>(
     retry: 1,
     enabled: computed(() => !!courseId.value),
     placeholderData: (prev: PackingRecommendation | undefined) => prev,
+    refetchInterval: 3000,
   },
 );
 
@@ -84,9 +85,21 @@ const recommendation = computed(() => {
   return altitudeCorrection.value ? data.value.adjustedRecommendComment : data.value.recommendComment;
 });
 const aiPackingRecommendation = computed(() => packingRecommendationQuery.data.value ?? null);
+const isAiPackingReady = computed(() => aiPackingRecommendation.value?.source === 'AI');
+const packingStatusMessage = computed(() => {
+  if (packingRecommendationQuery.isError.value) {
+    return packingRecommendationQuery.error.value?.message ?? 'AI 준비물 추천 요청에 실패했습니다.';
+  }
+  const recommendation = aiPackingRecommendation.value;
+  if (!recommendation) return 'AI 준비물 추천을 불러오는 중입니다.';
+  if (recommendation.source === 'PENDING') return recommendation.summary;
+  if (recommendation.source === 'AI_ERROR') return recommendation.summary;
+  if (recommendation.source !== 'AI') return `AI 준비물 추천 상태를 확인할 수 없습니다. source=${recommendation.source}`;
+  return recommendation.summary;
+});
 const packingPreviewItems = computed(() => {
   const recommendation = aiPackingRecommendation.value;
-  if (!recommendation) return [];
+  if (!recommendation || recommendation.source !== 'AI') return [];
   return [
     ...recommendation.essentials.slice(0, 5),
     ...recommendation.optionalItems.slice(0, 2),
@@ -99,13 +112,22 @@ const sunset = computed(() => (data.value?.sunset ?? surfaceCard.value?.sunset ?
 function formatDateTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${date.getMonth() + 1}.${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:00`;
+  return `${date.getMonth() + 1}.${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function formatHour(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '--:--';
-  return `${String(date.getHours()).padStart(2, '0')}:00`;
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatLocalDateTime(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hour = String(date.getHours()).padStart(2, '0');
+  const minute = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hour}:${minute}:00`;
 }
 
 function windWidth(windSpeed: number) {
@@ -770,9 +792,12 @@ const cardStatsClass = css`
           <p :class="eyebrowClass">{{ mountainName }} · {{ formattedStart }}</p>
           <h1 :class="titleClass">{{ courseName }}</h1>
           <p :class="heroCopyClass">{{ recommendation }}</p>
-          <div v-if="aiPackingRecommendation" :class="packingBarClass" :title="aiPackingRecommendation.summary">
+          <div :class="packingBarClass" :title="packingStatusMessage">
             <span :class="packingLabelClass">준비물 추천</span>
-            <span v-for="item in packingPreviewItems" :key="item" :class="packingChipClass">{{ item }}</span>
+            <template v-if="isAiPackingReady">
+              <span v-for="item in packingPreviewItems" :key="item" :class="packingChipClass">{{ item }}</span>
+            </template>
+            <span v-else :class="packingChipClass">{{ packingStatusMessage }}</span>
           </div>
         </div>
         <button :class="toggleClass" type="button" @click="altitudeCorrection = !altitudeCorrection">

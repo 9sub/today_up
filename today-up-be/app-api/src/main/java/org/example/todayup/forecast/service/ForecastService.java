@@ -3,7 +3,6 @@ package org.example.todayup.forecast.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -50,6 +49,9 @@ public class ForecastService {
     private static final double STANDARD_TEMPERATURE_LAPSE_RATE = 0.0065;
     private static final double DEACON_EXPONENT = 0.14;
     private static final double STANDARD_WIND_MEASUREMENT_HEIGHT = 10.0;
+    private static final double EARTH_RADIUS_KM = 6371.0088;
+    private static final double ASCENT_SPEED_KMH = 2.0;
+    private static final double DESCENT_SPEED_KMH = 3.0;
 
     private final ForecastJpaRepository forecastJpaRepository;
     private final DailyTemperatureJpaRepository dailyTemperatureJpaRepository;
@@ -249,11 +251,11 @@ public class ForecastService {
                 .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
         MountainEntity mountain = course.getMountainEntity();
         LocalDateTime startAt = normalizeStartDateTime(startDateTime);
-        long totalDurationMinutes = Math.round(course.getTotalDuration() * 60.0);
-        LocalDateTime arrivalAt = startAt.plusMinutes(Math.max(1L, Math.round(totalDurationMinutes / 2.0)));
-        LocalDateTime descentAt = startAt.plusMinutes(Math.max(1L, totalDurationMinutes));
-
         List<CoursePointEntity> coursePoints = coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(courseId);
+        HikingTime hikingTime = estimateHikingTime(course, coursePoints);
+        LocalDateTime arrivalAt = startAt.plusMinutes(hikingTime.arrivalMinutes());
+        LocalDateTime descentAt = arrivalAt.plusMinutes(hikingTime.descentMinutes());
+
         GridEntity surfaceGrid = findSurfaceGrid(coursePoints, mountain);
         GridEntity summitGrid = findSummitGrid(coursePoints, mountain);
         List<Integer> gridIds = Stream.of(surfaceGrid, summitGrid)
@@ -454,7 +456,57 @@ public class ForecastService {
 
     private LocalDateTime normalizeStartDateTime(LocalDateTime startDateTime) {
         LocalDateTime target = startDateTime == null ? LocalDateTime.now() : startDateTime;
-        return target.truncatedTo(ChronoUnit.HOURS);
+        return target.withSecond(0).withNano(0);
+    }
+
+    private HikingTime estimateHikingTime(CourseEntity course, List<CoursePointEntity> points) {
+        double distanceKm = calculateRouteDistanceKm(points);
+        if (distanceKm <= 0.0) {
+            distanceKm = course.getTotalDistance();
+        }
+
+        if (distanceKm <= 0.0) {
+            long fallbackTotalMinutes = Math.max(1L, Math.round(course.getTotalDuration() * 60.0));
+            return new HikingTime(
+                    Math.max(1L, Math.round(fallbackTotalMinutes / 2.0)),
+                    Math.max(1L, Math.round(fallbackTotalMinutes / 2.0))
+            );
+        }
+
+        long arrivalMinutes = Math.max(1L, Math.round(distanceKm / ASCENT_SPEED_KMH * 60.0));
+        long descentMinutes = Math.max(1L, Math.round(distanceKm / DESCENT_SPEED_KMH * 60.0));
+        return new HikingTime(arrivalMinutes, descentMinutes);
+    }
+
+    private double calculateRouteDistanceKm(List<CoursePointEntity> points) {
+        double distanceKm = 0.0;
+        for (int i = 1; i < points.size(); i++) {
+            CoursePointEntity previous = points.get(i - 1);
+            CoursePointEntity current = points.get(i);
+            distanceKm += calculateDistanceKm(
+                    previous.getLatitude(),
+                    previous.getLongitude(),
+                    current.getLatitude(),
+                    current.getLongitude()
+            );
+        }
+        return distanceKm;
+    }
+
+    private double calculateDistanceKm(double startLatitude, double startLongitude, double endLatitude, double endLongitude) {
+        double startLatRad = Math.toRadians(startLatitude);
+        double endLatRad = Math.toRadians(endLatitude);
+        double deltaLatRad = Math.toRadians(endLatitude - startLatitude);
+        double deltaLonRad = Math.toRadians(endLongitude - startLongitude);
+
+        double a = Math.sin(deltaLatRad / 2.0) * Math.sin(deltaLatRad / 2.0)
+                + Math.cos(startLatRad) * Math.cos(endLatRad)
+                * Math.sin(deltaLonRad / 2.0) * Math.sin(deltaLonRad / 2.0);
+        double c = 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
+        return EARTH_RADIUS_KM * c;
+    }
+
+    private record HikingTime(long arrivalMinutes, long descentMinutes) {
     }
 
     private GridEntity findSurfaceGrid(List<CoursePointEntity> points, MountainEntity mountain) {
