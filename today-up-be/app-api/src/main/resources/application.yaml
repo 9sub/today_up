@@ -47,9 +47,19 @@ app:
   storage:
     root-path: ${APP_STORAGE_ROOT_PATH:storage}
 
+redis:
+  cache:
+    enabled: ${REDIS_CACHE_ENABLED:false}
+    stampede-lock-enabled: ${REDIS_STAMPEDE_LOCK_ENABLED:false}
+    ttl-seconds: ${REDIS_CACHE_TTL_SECONDS:300}
+    lock-ttl-millis: ${REDIS_LOCK_TTL_MILLIS:3000}
+    lock-wait-retries: ${REDIS_LOCK_WAIT_RETRIES:10}
+    lock-wait-millis: ${REDIS_LOCK_WAIT_MILLIS:80}
+
 ai:
   packing:
     cache:
+      enabled: ${AI_PACKING_CACHE_ENABLED:true}
       ttl: ${AI_PACKING_CACHE_TTL:PT4H}
   openai:
     api-key: ${GMS_KEY:${OPENAI_API_KEY:}}

@@ -3,6 +3,8 @@ package org.example.todayup.ai.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,17 +29,39 @@ public class PackingRecommendationService {
     private final OpenAiPackingRecommendationClient openAiPackingRecommendationClient;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final boolean cacheEnabled;
     private final Duration cacheTtl;
+    private final Counter cacheHitCounter;
+    private final Counter cacheMissCounter;
+    private final Counter cacheWriteCounter;
+    private final Counter cacheReadErrorCounter;
+    private final Counter cacheWriteErrorCounter;
+    private final Counter aiGenerateAttemptCounter;
+    private final Counter aiGenerateSuccessCounter;
+    private final Counter fallbackCounter;
+    private final Counter aiGenerateErrorCounter;
 
     public PackingRecommendationService(
             OpenAiPackingRecommendationClient openAiPackingRecommendationClient,
             ObjectProvider<StringRedisTemplate> redisTemplateProvider,
-            @Value("${ai.packing.cache.ttl:PT4H}") Duration cacheTtl
+            @Value("${ai.packing.cache.enabled:true}") boolean cacheEnabled,
+            @Value("${ai.packing.cache.ttl:PT4H}") Duration cacheTtl,
+            MeterRegistry meterRegistry
     ) {
         this.openAiPackingRecommendationClient = openAiPackingRecommendationClient;
         this.redisTemplate = redisTemplateProvider.getIfAvailable();
         this.objectMapper = JsonMapper.builder().findAndAddModules().build();
+        this.cacheEnabled = cacheEnabled;
         this.cacheTtl = cacheTtl;
+        this.cacheHitCounter = createCounter(meterRegistry, "cache_hit");
+        this.cacheMissCounter = createCounter(meterRegistry, "cache_miss");
+        this.cacheWriteCounter = createCounter(meterRegistry, "cache_write");
+        this.cacheReadErrorCounter = createCounter(meterRegistry, "cache_read_error");
+        this.cacheWriteErrorCounter = createCounter(meterRegistry, "cache_write_error");
+        this.aiGenerateAttemptCounter = createCounter(meterRegistry, "ai_generate_attempt");
+        this.aiGenerateSuccessCounter = createCounter(meterRegistry, "ai_generate_success");
+        this.fallbackCounter = createCounter(meterRegistry, "fallback");
+        this.aiGenerateErrorCounter = createCounter(meterRegistry, "ai_generate_error");
     }
 
     public PackingRecommendationResponse recommend(PackingRecommendationRequest request) {
@@ -50,14 +74,20 @@ public class PackingRecommendationService {
         }
 
         try {
+            aiGenerateAttemptCounter.increment();
             PackingRecommendationResponse recommendation = openAiPackingRecommendationClient.generate(request)
                     .filter(this::hasRecommendation)
                     .orElse(fallback);
             if (isAiRecommendation(recommendation)) {
+                aiGenerateSuccessCounter.increment();
                 cacheRecommendation(cacheKey, recommendation);
+            } else {
+                fallbackCounter.increment();
             }
             return recommendation;
         } catch (RuntimeException exception) {
+            aiGenerateErrorCounter.increment();
+            fallbackCounter.increment();
             log.warn("Failed to generate AI packing recommendation. courseName={}, reason={}",
                     request.courseName(), exception.getMessage());
             return fallback;
@@ -92,16 +122,23 @@ public class PackingRecommendationService {
     }
 
     private PackingRecommendationResponse findCachedRecommendation(String cacheKey) {
+        if (!cacheEnabled) {
+            return null;
+        }
         if (redisTemplate == null) {
             return null;
         }
         try {
             String cachedValue = redisTemplate.opsForValue().get(cacheKey);
             if (!StringUtils.hasText(cachedValue)) {
+                cacheMissCounter.increment();
                 return null;
             }
-            return objectMapper.readValue(cachedValue, PackingRecommendationResponse.class);
+            PackingRecommendationResponse response = objectMapper.readValue(cachedValue, PackingRecommendationResponse.class);
+            cacheHitCounter.increment();
+            return response;
         } catch (RuntimeException | JsonProcessingException exception) {
+            cacheReadErrorCounter.increment();
             log.debug("Failed to read AI packing recommendation cache. cacheKey={}, reason={}",
                     cacheKey, exception.getMessage());
             return null;
@@ -109,6 +146,9 @@ public class PackingRecommendationService {
     }
 
     private void cacheRecommendation(String cacheKey, PackingRecommendationResponse recommendation) {
+        if (!cacheEnabled) {
+            return;
+        }
         if (redisTemplate == null) {
             return;
         }
@@ -118,7 +158,9 @@ public class PackingRecommendationService {
                     objectMapper.writeValueAsString(recommendation),
                     cacheTtl
             );
+            cacheWriteCounter.increment();
         } catch (RuntimeException | JsonProcessingException exception) {
+            cacheWriteErrorCounter.increment();
             log.debug("Failed to write AI packing recommendation cache. cacheKey={}, reason={}",
                     cacheKey, exception.getMessage());
         }
@@ -132,6 +174,12 @@ public class PackingRecommendationService {
         return response != null
                 && response.essentials() != null
                 && !response.essentials().isEmpty();
+    }
+
+    private Counter createCounter(MeterRegistry meterRegistry, String result) {
+        return Counter.builder("todayup_ai_packing_events")
+                .tag("result", result)
+                .register(meterRegistry);
     }
 
     private PackingRecommendationResponse createFallbackRecommendation(PackingRecommendationRequest request) {

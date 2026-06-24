@@ -69,6 +69,13 @@ services:
       SPRING_DATASOURCE_PASSWORD: todayup_pw
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      REDIS_CACHE_ENABLED: ${REDIS_CACHE_ENABLED:-false}
+      REDIS_STAMPEDE_LOCK_ENABLED: ${REDIS_STAMPEDE_LOCK_ENABLED:-false}
+      REDIS_CACHE_TTL_SECONDS: ${REDIS_CACHE_TTL_SECONDS:-300}
+      REDIS_LOCK_TTL_MILLIS: ${REDIS_LOCK_TTL_MILLIS:-3000}
+      REDIS_LOCK_WAIT_RETRIES: ${REDIS_LOCK_WAIT_RETRIES:-10}
+      REDIS_LOCK_WAIT_MILLIS: ${REDIS_LOCK_WAIT_MILLIS:-80}
+      AI_PACKING_CACHE_ENABLED: ${AI_PACKING_CACHE_ENABLED:-true}
       AI_PACKING_CACHE_TTL: ${AI_PACKING_CACHE_TTL:-PT4H}
       JWT_SECRET_KEY: qweiofjqewmiofqe3mifo130i2jen1390kf123r3efdf13f341f134f
       GMS_KEY: ${GMS_KEY:-}
@@ -196,15 +203,25 @@ services:
     restart: unless-stopped
     depends_on:
       - prometheus
+      - grafana-renderer
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_RENDERING_SERVER_URL: http://grafana-renderer:8081/render
+      GF_RENDERING_CALLBACK_URL: http://grafana:3000/
     ports:
       - "13000:3000"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - today-up-grafana-data:/var/lib/grafana
+
+  grafana-renderer:
+    image: grafana/grafana-image-renderer:3.11.6
+    container_name: today-up-grafana-renderer
+    restart: unless-stopped
+    environment:
+      ENABLE_METRICS: "true"
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1

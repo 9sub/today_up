@@ -47,3 +47,22 @@ The default dashboard is `Today Up / Today Up Overview` and contains:
 - External API request rate and p95 latency
 - MySQL activity
 - JDBC connections
+
+## Redis Cache Experiment Capture
+
+The `Today Up / Redis Cache Experiment` dashboard is provisioned for forecast cache tests.
+
+Capture PNG panels after running a workload:
+
+```bash
+./scripts/run-redis-cache-workload.sh
+./scripts/run-redis-stampede-workload.sh
+./scripts/run-ai-packing-cache-workload.sh
+./scripts/capture-redis-cache-grafana.sh
+```
+
+The script writes files to `build/reports/redis-cache-grafana` by default. Override the time range when needed:
+
+```bash
+FROM=now-30m TO=now ./scripts/capture-redis-cache-grafana.sh
+```

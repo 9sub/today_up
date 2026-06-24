@@ -58,6 +58,7 @@ public class ForecastService {
     private final CoursePointJpaRepository coursePointJpaRepository;
     private final SunTimeJpaRepository sunTimeJpaRepository;
     private final PackingRecommendationService packingRecommendationService;
+    private final CourseForecastRedisCacheService courseForecastRedisCacheService;
 
     @Transactional(readOnly = true)
     public List<ForecastResponse> getForecasts(Integer gridId, ForecastType type) {
@@ -134,6 +135,54 @@ public class ForecastService {
 
     @Transactional(readOnly = true)
     public CourseForecastResponse getCourseForecast(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+        LocalDateTime normalizedStartDateTime = normalizeStartDateTime(startDateTime);
+        Optional<CourseForecastResponse> cachedResponse = courseForecastRedisCacheService.find(
+                courseId,
+                normalizedStartDateTime,
+                altitudeCorrection
+        );
+        if (cachedResponse.isPresent()) {
+            return cachedResponse.get();
+        }
+
+        if (courseForecastRedisCacheService.stampedeLockEnabled()) {
+            String requestId = courseForecastRedisCacheService.createLockRequestId();
+            if (courseForecastRedisCacheService.tryAcquireLock(
+                    courseId,
+                    normalizedStartDateTime,
+                    altitudeCorrection,
+                    requestId
+            )) {
+                try {
+                    CourseForecastResponse response = createCourseForecastResponse(courseId, normalizedStartDateTime, altitudeCorrection);
+                    courseForecastRedisCacheService.put(courseId, normalizedStartDateTime, altitudeCorrection, response);
+                    return response;
+                } finally {
+                    courseForecastRedisCacheService.releaseLock(
+                            courseId,
+                            normalizedStartDateTime,
+                            altitudeCorrection,
+                            requestId
+                    );
+                }
+            }
+
+            Optional<CourseForecastResponse> waitedResponse = courseForecastRedisCacheService.waitForValue(
+                    courseId,
+                    normalizedStartDateTime,
+                    altitudeCorrection
+            );
+            if (waitedResponse.isPresent()) {
+                return waitedResponse.get();
+            }
+        }
+
+        CourseForecastResponse response = createCourseForecastResponse(courseId, normalizedStartDateTime, altitudeCorrection);
+        courseForecastRedisCacheService.put(courseId, normalizedStartDateTime, altitudeCorrection, response);
+        return response;
+    }
+
+    private CourseForecastResponse createCourseForecastResponse(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
         CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
         AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
         ForecastCardResponse adjustedArrivalCard = toForecastCard(
