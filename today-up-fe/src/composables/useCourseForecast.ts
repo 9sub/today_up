@@ -46,6 +46,13 @@ export interface CourseForecast {
   sunrise: string | null;
   sunset: string | null;
   altitudeCorrectionApplied: boolean;
+  aiPackingRecommendation?: {
+    summary: string;
+    essentials: string[];
+    optionalItems: string[];
+    cautionItems: string[];
+    source: string;
+  } | null;
   hourlyForecasts: Array<{
     dateTime: string;
     temperature: number;
