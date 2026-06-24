@@ -3,7 +3,7 @@ package org.example.todayup.forecast.presentation.response;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
-import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
+import org.example.todayup.ai.PackingRecommendationResponse;
 
 public record CourseForecastResponse(
         ForecastCardResponse startCard,

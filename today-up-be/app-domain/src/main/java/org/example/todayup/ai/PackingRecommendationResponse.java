@@ -1,4 +1,4 @@
-package org.example.todayup.ai.presentation.response;
+package org.example.todayup.ai;
 
 import java.util.List;
 

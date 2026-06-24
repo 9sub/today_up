@@ -6,6 +6,10 @@ spring:
     driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:com.mysql.cj.jdbc.Driver}
     username: ${SPRING_DATASOURCE_USERNAME:todayup}
     password: ${SPRING_DATASOURCE_PASSWORD:todayup_pw}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:16379}
   batch:
     job:
       enabled: false
@@ -37,6 +41,22 @@ kma:
     midterm-targets: ${KMA_API_MIDTERM_TARGETS:11B00000:11B10101:수도권}
     ultra-rows: ${KMA_API_ULTRA_ROWS:1000}
     short-rows: ${KMA_API_SHORT_ROWS:1500}
+
+ai:
+  packing:
+    cache:
+      ttl: ${AI_PACKING_CACHE_TTL:PT4H}
+    stream:
+      key: ${AI_PACKING_STREAM_KEY:ai-packing-recommendation-trigger}
+      group: ${AI_PACKING_STREAM_GROUP:ai-packing-workers}
+      consumer: ${AI_PACKING_STREAM_CONSUMER:${HOSTNAME:worker-1}}
+      poll-delay-millis: ${AI_PACKING_STREAM_POLL_DELAY_MILLIS:1000}
+      poll-timeout-millis: ${AI_PACKING_STREAM_POLL_TIMEOUT_MILLIS:1000}
+      batch-size: ${AI_PACKING_STREAM_BATCH_SIZE:10}
+  openai:
+    api-key: ${GMS_KEY:${OPENAI_API_KEY:}}
+    base-url: ${OPENAI_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+    model: ${OPENAI_MODEL:gpt-5}
 
 management:
   endpoints:

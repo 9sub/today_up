@@ -6,16 +6,19 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
-import org.example.todayup.ai.client.OpenAiPackingRecommendationClient;
-import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
+import org.example.todayup.ai.PackingForecastSnapshot;
+import org.example.todayup.ai.PackingRecommendationCacheKeys;
+import org.example.todayup.ai.PackingRecommendationRequest;
+import org.example.todayup.ai.PackingRecommendationResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -24,101 +27,50 @@ import org.springframework.util.StringUtils;
 @Service
 public class PackingRecommendationService {
 
-    private static final DateTimeFormatter CACHE_DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
-
-    private final OpenAiPackingRecommendationClient openAiPackingRecommendationClient;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
     private final boolean cacheEnabled;
     private final Duration cacheTtl;
+    private final String streamKey;
     private final Counter cacheHitCounter;
     private final Counter cacheMissCounter;
-    private final Counter cacheWriteCounter;
     private final Counter cacheReadErrorCounter;
-    private final Counter cacheWriteErrorCounter;
-    private final Counter aiGenerateAttemptCounter;
-    private final Counter aiGenerateSuccessCounter;
     private final Counter fallbackCounter;
-    private final Counter aiGenerateErrorCounter;
+    private final Counter streamPublishCounter;
+    private final Counter streamPublishErrorCounter;
 
     public PackingRecommendationService(
-            OpenAiPackingRecommendationClient openAiPackingRecommendationClient,
             ObjectProvider<StringRedisTemplate> redisTemplateProvider,
             @Value("${ai.packing.cache.enabled:true}") boolean cacheEnabled,
             @Value("${ai.packing.cache.ttl:PT4H}") Duration cacheTtl,
+            @Value("${ai.packing.stream.key:ai-packing-recommendation-trigger}") String streamKey,
             MeterRegistry meterRegistry
     ) {
-        this.openAiPackingRecommendationClient = openAiPackingRecommendationClient;
         this.redisTemplate = redisTemplateProvider.getIfAvailable();
         this.objectMapper = JsonMapper.builder().findAndAddModules().build();
         this.cacheEnabled = cacheEnabled;
         this.cacheTtl = cacheTtl;
+        this.streamKey = streamKey;
         this.cacheHitCounter = createCounter(meterRegistry, "cache_hit");
         this.cacheMissCounter = createCounter(meterRegistry, "cache_miss");
-        this.cacheWriteCounter = createCounter(meterRegistry, "cache_write");
         this.cacheReadErrorCounter = createCounter(meterRegistry, "cache_read_error");
-        this.cacheWriteErrorCounter = createCounter(meterRegistry, "cache_write_error");
-        this.aiGenerateAttemptCounter = createCounter(meterRegistry, "ai_generate_attempt");
-        this.aiGenerateSuccessCounter = createCounter(meterRegistry, "ai_generate_success");
         this.fallbackCounter = createCounter(meterRegistry, "fallback");
-        this.aiGenerateErrorCounter = createCounter(meterRegistry, "ai_generate_error");
+        this.streamPublishCounter = createCounter(meterRegistry, "stream_publish");
+        this.streamPublishErrorCounter = createCounter(meterRegistry, "stream_publish_error");
     }
 
     public PackingRecommendationResponse recommend(PackingRecommendationRequest request) {
         PackingRecommendationResponse fallback = createFallbackRecommendation(request);
-        String cacheKey = createCacheKey(request);
+        String cacheKey = PackingRecommendationCacheKeys.create(request);
         PackingRecommendationResponse cached = findCachedRecommendation(cacheKey);
         if (cached != null && hasRecommendation(cached)) {
             log.debug("AI packing recommendation cache hit. cacheKey={}", cacheKey);
             return cached;
         }
 
-        try {
-            aiGenerateAttemptCounter.increment();
-            PackingRecommendationResponse recommendation = openAiPackingRecommendationClient.generate(request)
-                    .filter(this::hasRecommendation)
-                    .orElse(fallback);
-            if (isAiRecommendation(recommendation)) {
-                aiGenerateSuccessCounter.increment();
-                cacheRecommendation(cacheKey, recommendation);
-            } else {
-                fallbackCounter.increment();
-            }
-            return recommendation;
-        } catch (RuntimeException exception) {
-            aiGenerateErrorCounter.increment();
-            fallbackCounter.increment();
-            log.warn("Failed to generate AI packing recommendation. courseName={}, reason={}",
-                    request.courseName(), exception.getMessage());
-            return fallback;
-        }
-    }
-
-    private String createCacheKey(PackingRecommendationRequest request) {
-        LocalDateTime normalizedStartDateTime = request.startDateTime() == null
-                ? LocalDateTime.now()
-                : request.startDateTime();
-        String date = normalizedStartDateTime.format(CACHE_DATE_FORMATTER);
-        return "ai-packing:%s:%s:%s:%s".formatted(
-                request.courseId(),
-                date,
-                toTimeBucket(normalizedStartDateTime),
-                request.altitudeCorrectionApplied()
-        );
-    }
-
-    private String toTimeBucket(LocalDateTime dateTime) {
-        int hour = dateTime.getHour();
-        if (hour < 6) {
-            return "night";
-        }
-        if (hour < 12) {
-            return "morning";
-        }
-        if (hour < 18) {
-            return "afternoon";
-        }
-        return "evening";
+        publishAiRecommendationTrigger(cacheKey, request);
+        fallbackCounter.increment();
+        return fallback;
     }
 
     private PackingRecommendationResponse findCachedRecommendation(String cacheKey) {
@@ -145,7 +97,7 @@ public class PackingRecommendationService {
         }
     }
 
-    private void cacheRecommendation(String cacheKey, PackingRecommendationResponse recommendation) {
+    private void publishAiRecommendationTrigger(String cacheKey, PackingRecommendationRequest request) {
         if (!cacheEnabled) {
             return;
         }
@@ -153,21 +105,20 @@ public class PackingRecommendationService {
             return;
         }
         try {
-            redisTemplate.opsForValue().set(
-                    cacheKey,
-                    objectMapper.writeValueAsString(recommendation),
-                    cacheTtl
-            );
-            cacheWriteCounter.increment();
+            redisTemplate.opsForStream().add(StreamRecords.newRecord()
+                    .ofMap(Map.of(
+                            "requestId", UUID.randomUUID().toString(),
+                            "cacheKey", cacheKey,
+                            "cacheTtlSeconds", String.valueOf(cacheTtl.toSeconds()),
+                            "request", objectMapper.writeValueAsString(request)
+                    ))
+                    .withStreamKey(streamKey));
+            streamPublishCounter.increment();
         } catch (RuntimeException | JsonProcessingException exception) {
-            cacheWriteErrorCounter.increment();
-            log.debug("Failed to write AI packing recommendation cache. cacheKey={}, reason={}",
+            streamPublishErrorCounter.increment();
+            log.debug("Failed to publish AI packing recommendation trigger. cacheKey={}, reason={}",
                     cacheKey, exception.getMessage());
         }
-    }
-
-    private boolean isAiRecommendation(PackingRecommendationResponse response) {
-        return response != null && "AI".equals(response.source());
     }
 
     private boolean hasRecommendation(PackingRecommendationResponse response) {

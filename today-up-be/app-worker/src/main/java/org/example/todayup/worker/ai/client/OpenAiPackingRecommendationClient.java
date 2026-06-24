@@ -1,4 +1,4 @@
-package org.example.todayup.ai.client;
+package org.example.todayup.worker.ai.client;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -7,8 +7,8 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.example.todayup.ai.presentation.response.PackingRecommendationResponse;
-import org.example.todayup.ai.service.PackingRecommendationRequest;
+import org.example.todayup.ai.PackingRecommendationRequest;
+import org.example.todayup.ai.PackingRecommendationResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
