@@ -10,6 +10,8 @@ _수환, 예린_
 docker compose up --build
 ```
 
+백엔드 스키마 생성이 끝나면 `today-up-be/initdb/99_all.sql`이 자동으로 실행되어 로컬 초기 데이터가 적재됩니다.
+
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:18081
 - Swagger UI: http://localhost:18081/swagger-ui

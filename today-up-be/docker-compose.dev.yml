@@ -94,6 +94,38 @@ services:
     ports:
       - "18082:8080"
 
+  init-data:
+    image: mysql:8.4
+    container_name: today-up-init-data
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      api:
+        condition: service_started
+    working_dir: /workspace
+    environment:
+      MYSQL_PWD: todayup_pw
+    command:
+      - sh
+      - -c
+      - |
+        for attempt in $$(seq 1 80); do
+          if mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'mountain', 'course', 'course_point')" | grep -q 5; then
+            break
+          fi
+          echo "Waiting for backend schema creation..."
+          sleep 3
+        done
+        if ! mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'mountain', 'course', 'course_point')" | grep -q 5; then
+          echo "Backend schema was not created in time." >&2
+          exit 1
+        fi
+        mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup < initdb/99_all.sql
+        echo "Local init data loaded into todayup at mysql:3306."
+    volumes:
+      - ./initdb:/workspace/initdb:ro
+
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: today-up-prometheus
