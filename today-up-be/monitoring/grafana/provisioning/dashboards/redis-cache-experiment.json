@@ -452,7 +452,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (result) (increase(todayup_ai_packing_events_total{result=~\"cache_hit|cache_miss|cache_write|cache_read_error|cache_write_error|ai_generate_attempt|ai_generate_success|fallback|ai_generate_error\"}[5m])) or vector(0)",
+          "expr": "sum by (result) (increase(todayup_ai_packing_events_total{result=~\"cache_hit|cache_miss|cache_write|cache_read_error|cache_write_error|stream_publish|stream_publish_error|stream_read|stream_ack|ai_generate_attempt|ai_generate_success|fallback|ai_generate_error\"}[5m])) or vector(0)",
           "legendFormat": "{{result}}"
         }
       ],

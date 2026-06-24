@@ -1,4 +1,4 @@
-package org.example.todayup.ai.service;
+package org.example.todayup.ai;
 
 import java.time.LocalDateTime;
 
