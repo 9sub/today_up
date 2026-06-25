@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { css } from '@emotion/css';
+import logoImage from '../assets/mainImg.png';
 
 const route = useRoute();
 const router = useRouter();
@@ -40,9 +41,18 @@ const navClass = css`
 const logoClass = css`
   all: unset;
   cursor: pointer;
-  color: var(--grey-100);
-  font-size: var(--font-size-title);
-  font-weight: var(--font-weight-bold);
+  display: inline-flex;
+  align-items: center;
+  width: clamp(7.5rem, 15vw, 11rem);
+  height: 2.2rem;
+`;
+
+const logoImageClass = css`
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
 `;
 
 const navListClass = css`
@@ -86,8 +96,8 @@ const iconButtonClass = css`
         </button>
         <h1 class="forecast-title">일기 예보</h1>
       </template>
-      <button v-else :class="logoClass" @click="router.push('/')">
-        오늘오름
+      <button v-else :class="logoClass" aria-label="오늘오름 홈" @click="router.push('/')">
+        <img :class="logoImageClass" :src="logoImage" alt="오늘오름" />
       </button>
 
       <div :class="navListClass">
