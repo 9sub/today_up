@@ -41,6 +41,7 @@ import org.example.todayup.mountain.repository.MountainJpaRepository;
 import org.example.todayup.mountain.repository.SunTimeJpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
 @RequiredArgsConstructor
@@ -234,6 +235,32 @@ public class ForecastService {
         ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : context.arrivalCard();
 
         return packingRecommendationService.recommend(
+                createPackingRecommendationRequest(
+                        context.course(),
+                        context.mountain(),
+                        context.startAt(),
+                        altitudeCorrection,
+                        context.startCard(),
+                        packingArrivalCard,
+                        context.descentCard()
+                )
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public SseEmitter streamPackingRecommendation(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+        CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
+        AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
+        ForecastCardResponse adjustedArrivalCard = toForecastCard(
+                "고도 보정 정상",
+                context.arrivalForecast(),
+                context.sunTime(),
+                context.dailyTemperature(),
+                arrivalAdjustment
+        );
+        ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : context.arrivalCard();
+
+        return packingRecommendationService.stream(
                 createPackingRecommendationRequest(
                         context.course(),
                         context.mountain(),

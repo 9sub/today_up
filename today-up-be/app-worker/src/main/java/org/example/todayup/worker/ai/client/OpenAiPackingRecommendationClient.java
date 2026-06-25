@@ -4,8 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,7 +17,7 @@ import org.example.todayup.ai.PackingRecommendationResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
@@ -49,8 +51,10 @@ public class OpenAiPackingRecommendationClient {
             @Value("${ai.openai.reasoning-effort:minimal}") String reasoningEffort
     ) {
         this.objectMapper = JsonMapper.builder().findAndAddModules().build();
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(connectTimeout);
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(connectTimeout)
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(readTimeout);
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
@@ -73,9 +77,16 @@ public class OpenAiPackingRecommendationClient {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(createRequestBody(request))
-                .exchange((requestEntity, response) ->
-                        StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8)
-                );
+                .exchange((requestEntity, response) -> {
+                    String body = StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8);
+                    if (response.getStatusCode().isError()) {
+                        throw new IllegalStateException(
+                                "OpenAI request failed. status=%s, responsePreview=%s"
+                                        .formatted(response.getStatusCode(), preview(body))
+                        );
+                    }
+                    return body;
+                });
 
         String outputText = extractOutputText(parseResponse(responseBody));
         if (!StringUtils.hasText(outputText)) {
@@ -102,21 +113,30 @@ public class OpenAiPackingRecommendationClient {
     }
 
     private Map<String, Object> createRequestBody(PackingRecommendationRequest request) {
-        return Map.of(
-                "model", model,
-                "max_completion_tokens", maxCompletionTokens,
-                "reasoning_effort", reasoningEffort,
-                "response_format", Map.of("type", "json_object"),
-                "messages", List.of(
-                        Map.of(
-                                "role", "developer",
-                                "content", INSTRUCTIONS + "\n반드시 JSON만 출력하세요. 스키마: " + toJson(createResponseSchema())
-                        ),
-                        Map.of(
-                                "role", "user",
-                                "content", toJson(request)
-                        )
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("max_completion_tokens", maxCompletionTokens);
+        if (supportsReasoningEffort(model)) {
+            body.put("reasoning_effort", reasoningEffort);
+        }
+        body.put("response_format", Map.of("type", "json_object"));
+        body.put("messages", List.of(
+                Map.of(
+                        "role", "developer",
+                        "content", INSTRUCTIONS + "\n반드시 JSON만 출력하세요. 스키마: " + toJson(createResponseSchema())
+                ),
+                Map.of(
+                        "role", "user",
+                        "content", toJson(request)
                 )
+        ));
+        return body;
+    }
+
+    private boolean supportsReasoningEffort(String model) {
+        return StringUtils.hasText(model) && (
+                model.startsWith("o")
+                        || model.startsWith("gpt-5")
         );
     }
 
@@ -184,10 +204,10 @@ public class OpenAiPackingRecommendationClient {
 
     private String stripJsonFence(String text) {
         String trimmed = text.trim();
-        if (trimmed.startsWith("```json")) {
+        if (trimmed.startsWith("```json") && trimmed.endsWith("```")) {
             return trimmed.substring(7, trimmed.length() - 3).trim();
         }
-        if (trimmed.startsWith("```")) {
+        if (trimmed.startsWith("```") && trimmed.endsWith("```")) {
             return trimmed.substring(3, trimmed.length() - 3).trim();
         }
         return trimmed;

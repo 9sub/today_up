@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.PackingRecommendationCacheKeys;
 import org.example.todayup.ai.PackingRecommendationRequest;
@@ -19,10 +21,15 @@ import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Slf4j
 @Service
 public class PackingRecommendationService {
+
+    private static final long SSE_TIMEOUT_MILLIS = 70_000L;
+    private static final int SSE_MAX_ATTEMPTS = 60;
+    private static final long SSE_POLL_DELAY_MILLIS = 1_000L;
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -75,6 +82,45 @@ public class PackingRecommendationService {
 
         fallbackCounter.increment();
         return cached;
+    }
+
+    public SseEmitter stream(PackingRecommendationRequest request) {
+        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
+        CompletableFuture.runAsync(() -> streamRecommendation(request, emitter));
+        return emitter;
+    }
+
+    private void streamRecommendation(PackingRecommendationRequest request, SseEmitter emitter) {
+        String cacheKey = PackingRecommendationCacheKeys.create(request);
+        try {
+            PackingRecommendationResponse firstResponse = recommend(request);
+            if (!send(emitter, firstResponse)) {
+                return;
+            }
+            if (isResolved(firstResponse)) {
+                emitter.complete();
+                return;
+            }
+
+            for (int attempt = 0; attempt < SSE_MAX_ATTEMPTS; attempt++) {
+                Thread.sleep(SSE_POLL_DELAY_MILLIS);
+                PackingRecommendationResponse cached = findCachedRecommendation(cacheKey);
+                if (cached == null || !isResolved(cached)) {
+                    continue;
+                }
+                send(emitter, cached);
+                emitter.complete();
+                return;
+            }
+
+            send(emitter, createErrorRecommendation("AI 준비물 추천 생성 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요."));
+            emitter.complete();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            completeWithError(emitter, exception);
+        } catch (RuntimeException exception) {
+            completeWithError(emitter, exception);
+        }
     }
 
     private PackingRecommendationResponse findCachedRecommendation(String cacheKey) {
@@ -164,5 +210,26 @@ public class PackingRecommendationService {
                 List.of(),
                 "AI_ERROR"
         );
+    }
+
+    private boolean send(SseEmitter emitter, PackingRecommendationResponse response) {
+        try {
+            emitter.send(SseEmitter.event()
+                    .name("recommendation")
+                    .data(response));
+            return true;
+        } catch (IOException | IllegalStateException exception) {
+            log.debug("Failed to send AI packing recommendation SSE event. reason={}", exception.getMessage());
+            return false;
+        }
+    }
+
+    private void completeWithError(SseEmitter emitter, Exception exception) {
+        try {
+            send(emitter, createErrorRecommendation("AI 준비물 추천 스트림 처리에 실패했습니다: " + exception.getMessage()));
+            emitter.complete();
+        } catch (RuntimeException ignored) {
+            emitter.completeWithError(exception);
+        }
     }
 }

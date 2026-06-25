@@ -54,9 +54,9 @@ ai:
       poll-timeout-millis: ${AI_PACKING_STREAM_POLL_TIMEOUT_MILLIS:1000}
       batch-size: ${AI_PACKING_STREAM_BATCH_SIZE:10}
   openai:
-    api-key: ${GMS_KEY:${OPENAI_API_KEY:}}
-    base-url: ${OPENAI_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
-    model: ${OPENAI_MODEL:gpt-5}
+    api-key: ${OPENAI_API_KEY:${GMS_KEY:}}
+    base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+    model: ${OPENAI_MODEL:gpt-4o-mini}
     connect-timeout: ${OPENAI_CONNECT_TIMEOUT:PT3S}
     read-timeout: ${OPENAI_READ_TIMEOUT:PT60S}
     max-completion-tokens: ${OPENAI_MAX_COMPLETION_TOKENS:2000}

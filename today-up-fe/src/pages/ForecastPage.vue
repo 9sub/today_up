@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { css } from '@emotion/css';
 import useCourseForecast from '../composables/useCourseForecast';
@@ -25,6 +25,7 @@ interface PackingRecommendation {
 }
 
 const route = useRoute();
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 const courseId = computed(() => Number(route.query.courseId ?? 0));
 const altitudeCorrection = ref(false);
 const startDateTime = computed(() => {
@@ -44,19 +45,60 @@ const courseDetailQuery = useApiQuery<CourseDetail>(
     staleTime: 1000 * 60 * 10,
   },
 );
-const packingRecommendationQuery = useApiQuery<PackingRecommendation>(
-  computed(() => `/card/course/${courseId.value}/packing-recommendation`),
-  computed(() => ({
+const aiPackingRecommendation = ref<PackingRecommendation | null>(null);
+const packingRecommendationError = ref<Error | null>(null);
+let packingRecommendationEventSource: EventSource | null = null;
+
+function closePackingRecommendationStream() {
+  if (!packingRecommendationEventSource) return;
+  packingRecommendationEventSource.close();
+  packingRecommendationEventSource = null;
+}
+
+function createPackingRecommendationStreamUrl() {
+  const params = new URLSearchParams({
     startDateTime: startDateTime.value,
-    altitudeCorrection: altitudeCorrection.value,
-  })),
-  {
-    retry: 1,
-    enabled: computed(() => !!courseId.value),
-    placeholderData: (prev: PackingRecommendation | undefined) => prev,
-    refetchInterval: 3000,
-  },
-);
+    altitudeCorrection: String(altitudeCorrection.value),
+  });
+  return `${API_BASE_URL}/card/course/${courseId.value}/packing-recommendation/stream?${params.toString()}`;
+}
+
+function subscribePackingRecommendationStream() {
+  closePackingRecommendationStream();
+  if (!courseId.value) return;
+
+  aiPackingRecommendation.value = {
+    summary: 'AI 준비물 추천을 생성 중입니다.',
+    essentials: [],
+    optionalItems: [],
+    cautionItems: [],
+    source: 'PENDING',
+  };
+  packingRecommendationError.value = null;
+
+  const eventSource = new EventSource(createPackingRecommendationStreamUrl());
+  packingRecommendationEventSource = eventSource;
+
+  eventSource.addEventListener('recommendation', (event) => {
+    const recommendation = JSON.parse((event as MessageEvent).data) as PackingRecommendation;
+    aiPackingRecommendation.value = recommendation;
+    if (recommendation.source === 'AI' || recommendation.source === 'AI_ERROR') {
+      closePackingRecommendationStream();
+    }
+  });
+
+  eventSource.onerror = () => {
+    if (aiPackingRecommendation.value?.source === 'AI' || aiPackingRecommendation.value?.source === 'AI_ERROR') {
+      closePackingRecommendationStream();
+      return;
+    }
+    packingRecommendationError.value = new Error('AI 준비물 추천 스트림 연결에 실패했습니다.');
+    closePackingRecommendationStream();
+  };
+}
+
+watch([courseId, startDateTime, altitudeCorrection], subscribePackingRecommendationStream, { immediate: true });
+onBeforeUnmount(closePackingRecommendationStream);
 
 const data = computed(() => forecastQuery.data.value);
 const courseDetail = computed(() => courseDetailQuery.data.value);
@@ -81,14 +123,16 @@ const summitTempHeight = computed(() => summitCard.value ? temperatureHeight(sum
 const surfaceWindWidth = computed(() => surfaceCard.value ? windWidth(surfaceCard.value.windSpeed) : 12);
 const summitWindWidth = computed(() => summitCard.value ? windWidth(summitCard.value.windSpeed) : 12);
 const recommendation = computed(() => {
-  if (!data.value) return '선택한 코스의 산행 날씨를 확인해 보세요.';
-  return altitudeCorrection.value ? data.value.adjustedRecommendComment : data.value.recommendComment;
+  const aiRecommendation = aiPackingRecommendation.value;
+  if (aiRecommendation?.source === 'AI' && aiRecommendation.summary) return aiRecommendation.summary;
+  if (aiRecommendation?.source === 'PENDING') return 'AI가 코스별 산행 코멘트를 생성 중입니다.';
+  if (aiRecommendation?.source === 'AI_ERROR') return aiRecommendation.summary;
+  return 'AI 코스 코멘트를 불러오는 중입니다.';
 });
-const aiPackingRecommendation = computed(() => packingRecommendationQuery.data.value ?? null);
 const isAiPackingReady = computed(() => aiPackingRecommendation.value?.source === 'AI');
 const packingStatusMessage = computed(() => {
-  if (packingRecommendationQuery.isError.value) {
-    return packingRecommendationQuery.error.value?.message ?? 'AI 준비물 추천 요청에 실패했습니다.';
+  if (packingRecommendationError.value) {
+    return packingRecommendationError.value.message;
   }
   const recommendation = aiPackingRecommendation.value;
   if (!recommendation) return 'AI 준비물 추천을 불러오는 중입니다.';

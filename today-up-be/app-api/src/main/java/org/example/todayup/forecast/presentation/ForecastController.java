@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api")
@@ -90,5 +91,16 @@ public class ForecastController {
             @RequestParam(defaultValue = "false") boolean altitudeCorrection
     ) {
         return ResponseEntity.ok(forecastService.getPackingRecommendation(courseId, startDateTime, altitudeCorrection));
+    }
+
+    @GetMapping("/card/course/{courseId}/packing-recommendation/stream")
+    public SseEmitter streamPackingRecommendation(
+            @PathVariable Long courseId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime startDateTime,
+            @RequestParam(defaultValue = "false") boolean altitudeCorrection
+    ) {
+        return forecastService.streamPackingRecommendation(courseId, startDateTime, altitudeCorrection);
     }
 }

@@ -12,7 +12,6 @@
     "@emotion/css": "^11.13.5",
     "@tanstack/vue-query": "^5.85.3",
     "emotion-reset": "^3.0.1",
-    "package.json": "^2.0.1",
     "vue": "^3.5.18",
     "vue-router": "^4.5.1"
   },
