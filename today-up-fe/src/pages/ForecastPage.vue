@@ -26,6 +26,8 @@ interface PackingRecommendation {
 
 const route = useRoute();
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+const AI_WAIT_TIMEOUT_MS = 7000;
+const AI_PROGRESS_INTERVAL_MS = 100;
 const courseId = computed(() => Number(route.query.courseId ?? 0));
 const altitudeCorrection = ref(false);
 const initialStart = createInitialStartDate();
@@ -70,12 +72,26 @@ const courseDetailQuery = useApiQuery<CourseDetail>(
 );
 const aiPackingRecommendation = ref<PackingRecommendation | null>(null);
 const packingRecommendationError = ref<Error | null>(null);
+const packingRecommendationProgress = ref(0);
 let packingRecommendationEventSource: EventSource | null = null;
+let packingRecommendationProgressTimer: number | null = null;
 
 function closePackingRecommendationStream() {
   if (!packingRecommendationEventSource) return;
   packingRecommendationEventSource.close();
   packingRecommendationEventSource = null;
+}
+
+function clearPackingRecommendationTimers() {
+  if (packingRecommendationProgressTimer !== null) {
+    window.clearInterval(packingRecommendationProgressTimer);
+    packingRecommendationProgressTimer = null;
+  }
+}
+
+function stopPackingRecommendationWait() {
+  clearPackingRecommendationTimers();
+  closePackingRecommendationStream();
 }
 
 function createPackingRecommendationStreamUrl() {
@@ -87,9 +103,10 @@ function createPackingRecommendationStreamUrl() {
 }
 
 function subscribePackingRecommendationStream() {
-  closePackingRecommendationStream();
+  stopPackingRecommendationWait();
   if (!courseId.value) return;
 
+  packingRecommendationProgress.value = 0;
   aiPackingRecommendation.value = {
     summary: 'AI 준비물 추천을 생성 중입니다.',
     essentials: [],
@@ -101,27 +118,38 @@ function subscribePackingRecommendationStream() {
 
   const eventSource = new EventSource(createPackingRecommendationStreamUrl());
   packingRecommendationEventSource = eventSource;
+  const startedAt = Date.now();
+
+  packingRecommendationProgressTimer = window.setInterval(() => {
+    const elapsed = Date.now() - startedAt;
+    packingRecommendationProgress.value = Math.min(100, Math.round((elapsed / AI_WAIT_TIMEOUT_MS) * 100));
+    if (packingRecommendationProgress.value >= 100 && packingRecommendationProgressTimer !== null) {
+      window.clearInterval(packingRecommendationProgressTimer);
+      packingRecommendationProgressTimer = null;
+    }
+  }, AI_PROGRESS_INTERVAL_MS);
 
   eventSource.addEventListener('recommendation', (event) => {
     const recommendation = JSON.parse((event as MessageEvent).data) as PackingRecommendation;
     aiPackingRecommendation.value = recommendation;
     if (recommendation.source === 'AI' || recommendation.source === 'AI_ERROR') {
-      closePackingRecommendationStream();
+      packingRecommendationProgress.value = 100;
+      stopPackingRecommendationWait();
     }
   });
 
   eventSource.onerror = () => {
     if (aiPackingRecommendation.value?.source === 'AI' || aiPackingRecommendation.value?.source === 'AI_ERROR') {
-      closePackingRecommendationStream();
+      stopPackingRecommendationWait();
       return;
     }
     packingRecommendationError.value = new Error('AI 준비물 추천 스트림 연결에 실패했습니다.');
-    closePackingRecommendationStream();
+    stopPackingRecommendationWait();
   };
 }
 
 watch([courseId, startDateTime, altitudeCorrection], subscribePackingRecommendationStream, { immediate: true });
-onBeforeUnmount(closePackingRecommendationStream);
+onBeforeUnmount(stopPackingRecommendationWait);
 
 const data = computed(() => forecastQuery.data.value);
 const courseDetail = computed(() => courseDetailQuery.data.value);
@@ -153,6 +181,8 @@ const recommendation = computed(() => {
   return 'AI 코스 코멘트를 불러오는 중입니다.';
 });
 const isAiPackingReady = computed(() => aiPackingRecommendation.value?.source === 'AI');
+const isAiPackingPending = computed(() => aiPackingRecommendation.value?.source === 'PENDING');
+const shouldShowPackingProgress = computed(() => isAiPackingPending.value);
 const packingStatusMessage = computed(() => {
   if (packingRecommendationError.value) {
     return packingRecommendationError.value.message;
@@ -329,6 +359,25 @@ const packingChipClass = css`
   color: var(--grey-100);
   font-size: 0.74rem;
   line-height: 1;
+`;
+
+const packingProgressClass = css`
+  flex: 1 1 9rem;
+  max-width: 13rem;
+  min-width: 7rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: var(--grey-opacity-50);
+  overflow: hidden;
+  border: 1px solid var(--grey-opacity-white-80);
+`;
+
+const packingProgressFillClass = css`
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary-normal);
+  transition: width 0.1s linear;
 `;
 
 const controlsClass = css`
@@ -951,7 +1000,12 @@ const cardStatsClass = css`
             <template v-if="isAiPackingReady">
               <span v-for="item in packingPreviewItems" :key="item" :class="packingChipClass">{{ item }}</span>
             </template>
-            <span v-else :class="packingChipClass">{{ packingStatusMessage }}</span>
+            <template v-else>
+              <span :class="packingChipClass">{{ packingStatusMessage }}</span>
+            </template>
+            <span v-if="shouldShowPackingProgress" :class="packingProgressClass">
+              <span :class="packingProgressFillClass" :style="{ width: `${packingRecommendationProgress}%` }" />
+            </span>
           </div>
         </div>
         <div :class="controlsClass">
