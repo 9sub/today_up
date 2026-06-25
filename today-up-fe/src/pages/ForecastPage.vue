@@ -34,6 +34,14 @@ const initialStart = createInitialStartDate();
 const selectedStartDate = ref(formatLocalDate(initialStart));
 const selectedStartTime = ref(formatLocalTime(initialStart));
 const startDateTime = computed(() => `${selectedStartDate.value}T${selectedStartTime.value}:00`);
+const startDateOptions = computed(() => {
+  const today = new Date();
+  return [
+    { id: 1, label: '오늘', date: formatLocalDate(today), caption: formatShortDate(today) },
+    { id: 2, label: '내일', date: formatLocalDate(addDays(today, 1)), caption: formatShortDate(addDays(today, 1)) },
+    { id: 3, label: '모레', date: formatLocalDate(addDays(today, 2)), caption: formatShortDate(addDays(today, 2)) },
+  ];
+});
 const departureTimeOptions = Array.from({ length: 48 }, (_, index) => {
   const hour = Math.floor(index / 2);
   const minute = index % 2 === 0 ? 0 : 30;
@@ -41,10 +49,16 @@ const departureTimeOptions = Array.from({ length: 48 }, (_, index) => {
 });
 
 function createInitialStartDate() {
-  const weekdayId = Math.max(Number(route.query.weekdayId ?? 1), 1);
+  const weekdayId = Math.min(Math.max(Number(route.query.weekdayId ?? 1), 1), 3);
   const start = new Date();
   start.setDate(start.getDate() + weekdayId - 1);
   return roundUpToNextHalfHour(start);
+}
+
+function addDays(date: Date, days: number) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
 }
 
 function roundUpToNextHalfHour(date: Date) {
@@ -223,6 +237,10 @@ function formatLocalDate(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function formatShortDate(date: Date) {
+  return `${date.getMonth() + 1}.${date.getDate()}`;
 }
 
 function formatLocalTime(date: Date) {
@@ -427,6 +445,54 @@ const inputClass = css`
 
   &:focus {
     border-color: var(--primary-normal);
+  }
+`;
+
+const dateSegmentClass = css`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(3.8rem, 1fr));
+  gap: 0.28rem;
+`;
+
+const dateOptionClass = css`
+  height: 2.14rem;
+  min-width: 0;
+  border: 1px solid var(--grey-opacity-white-70);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  background: var(--grey-opacity-40);
+  color: var(--grey-100);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.24rem;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.78rem;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    color 0.16s ease;
+
+  &:hover {
+    border-color: var(--primary-normal);
+  }
+
+  small {
+    color: var(--grey-70);
+    font-size: 0.68rem;
+    font-weight: var(--font-weight-regular);
+  }
+`;
+
+const dateOptionActiveClass = css`
+  border-color: var(--primary-normal);
+  background: var(--primary-normal);
+  color: var(--grey-0);
+
+  small {
+    color: var(--grey-0);
   }
 `;
 
@@ -1011,7 +1077,18 @@ const cardStatsClass = css`
         <div :class="controlsClass">
           <label :class="fieldClass">
             <span>출발일</span>
-            <input v-model="selectedStartDate" type="date" :class="inputClass" />
+            <div :class="dateSegmentClass" role="group" aria-label="출발일 선택">
+              <button
+                v-for="option in startDateOptions"
+                :key="option.id"
+                type="button"
+                :class="[dateOptionClass, selectedStartDate === option.date && dateOptionActiveClass]"
+                @click="selectedStartDate = option.date"
+              >
+                {{ option.label }}
+                <small>{{ option.caption }}</small>
+              </button>
+            </div>
           </label>
           <label :class="fieldClass">
             <span>출발 시간</span>

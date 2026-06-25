@@ -1,6 +1,6 @@
-# 오늘 오름
+1# 오늘 오름
 
-_수환, 예린_
+_수환, 규섭, ~~예린~~_ 
 
 ## Docker 실행
 
@@ -15,7 +15,7 @@ docker compose up --build
 AI 준비물 추천 결과는 Redis에 캐시되며 기본 TTL은 4시간입니다. 필요하면 `AI_PACKING_CACHE_TTL=PT6H`처럼 조정할 수 있습니다.
 OpenAI 직접 호출을 사용할 때는 루트 `.env`에 `OPENAI_API_KEY`를 넣고 `OPENAI_BASE_URL=https://api.openai.com/v1`로 둡니다.
 
-- Frontend: http://localhost:5173
+- Frontend: http://localhos1t:5173
 - Backend API: http://localhost:18081
 - Redis: localhost:16379
 - Swagger UI: http://localhost:18081/swagger-ui
