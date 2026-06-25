@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,12 +15,14 @@ import org.example.todayup.ai.PackingRecommendationResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
-@Component
 @Slf4j
+@Component
 public class OpenAiPackingRecommendationClient {
 
     private static final String INSTRUCTIONS = """
@@ -32,20 +36,35 @@ public class OpenAiPackingRecommendationClient {
     private final RestClient restClient;
     private final String apiKey;
     private final String model;
+    private final int maxCompletionTokens;
+    private final String reasoningEffort;
 
     public OpenAiPackingRecommendationClient(
             @Value("${ai.openai.api-key:}") String apiKey,
             @Value("${ai.openai.base-url:https://gms.ssafy.io/gmsapi/api.openai.com/v1}") String baseUrl,
-            @Value("${ai.openai.model:gpt-5}") String model
+            @Value("${ai.openai.model:gpt-5}") String model,
+            @Value("${ai.openai.connect-timeout:PT3S}") Duration connectTimeout,
+            @Value("${ai.openai.read-timeout:PT60S}") Duration readTimeout,
+            @Value("${ai.openai.max-completion-tokens:2000}") int maxCompletionTokens,
+            @Value("${ai.openai.reasoning-effort:minimal}") String reasoningEffort
     ) {
         this.objectMapper = JsonMapper.builder().findAndAddModules().build();
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(connectTimeout);
+        requestFactory.setReadTimeout(readTimeout);
+        this.restClient = RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(requestFactory)
+                .build();
         this.apiKey = apiKey;
         this.model = model;
+        this.maxCompletionTokens = maxCompletionTokens;
+        this.reasoningEffort = reasoningEffort;
     }
 
     public Optional<PackingRecommendationResponse> generate(PackingRecommendationRequest request) {
         if (!StringUtils.hasText(apiKey)) {
+            log.debug("Skip AI packing recommendation because OpenAI API key is empty.");
             return Optional.empty();
         }
 
@@ -54,8 +73,9 @@ public class OpenAiPackingRecommendationClient {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(createRequestBody(request))
-                .retrieve()
-                .body(String.class);
+                .exchange((requestEntity, response) ->
+                        StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8)
+                );
 
         String outputText = extractOutputText(parseResponse(responseBody));
         if (!StringUtils.hasText(outputText)) {
@@ -76,6 +96,7 @@ public class OpenAiPackingRecommendationClient {
                     "AI"
             ));
         } catch (JsonProcessingException exception) {
+            log.warn("Failed to parse AI packing recommendation. outputPreview={}", preview(outputText));
             throw new IllegalStateException("Failed to parse AI packing recommendation.", exception);
         }
     }
@@ -83,6 +104,9 @@ public class OpenAiPackingRecommendationClient {
     private Map<String, Object> createRequestBody(PackingRecommendationRequest request) {
         return Map.of(
                 "model", model,
+                "max_completion_tokens", maxCompletionTokens,
+                "reasoning_effort", reasoningEffort,
+                "response_format", Map.of("type", "json_object"),
                 "messages", List.of(
                         Map.of(
                                 "role", "developer",
@@ -92,8 +116,7 @@ public class OpenAiPackingRecommendationClient {
                                 "role", "user",
                                 "content", toJson(request)
                         )
-                ),
-                "response_format", Map.of("type", "json_object")
+                )
         );
     }
 
