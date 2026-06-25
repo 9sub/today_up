@@ -27,13 +27,36 @@ interface PackingRecommendation {
 const route = useRoute();
 const courseId = computed(() => Number(route.query.courseId ?? 0));
 const altitudeCorrection = ref(false);
-const startDateTime = computed(() => {
+const initialStart = createInitialStartDate();
+const selectedStartDate = ref(formatLocalDate(initialStart));
+const selectedStartTime = ref(formatLocalTime(initialStart));
+const startDateTime = computed(() => `${selectedStartDate.value}T${selectedStartTime.value}:00`);
+const departureTimeOptions = Array.from({ length: 48 }, (_, index) => {
+  const hour = Math.floor(index / 2);
+  const minute = index % 2 === 0 ? 0 : 30;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+});
+
+function createInitialStartDate() {
   const weekdayId = Math.max(Number(route.query.weekdayId ?? 1), 1);
   const start = new Date();
   start.setDate(start.getDate() + weekdayId - 1);
-  start.setSeconds(0, 0);
-  return formatLocalDateTime(start);
-});
+  return roundUpToNextHalfHour(start);
+}
+
+function roundUpToNextHalfHour(date: Date) {
+  const rounded = new Date(date);
+  rounded.setSeconds(0, 0);
+  const minutes = rounded.getMinutes();
+  const nextMinutes = Math.ceil(minutes / 30) * 30;
+  if (nextMinutes === 60) {
+    rounded.setHours(rounded.getHours() + 1, 0, 0, 0);
+  } else {
+    rounded.setMinutes(nextMinutes, 0, 0);
+  }
+  return rounded;
+}
+
 const forecastQuery = useCourseForecast(courseId, startDateTime);
 const courseDetailQuery = useApiQuery<CourseDetail>(
   computed(() => `/api/courses/${courseId.value}`),
@@ -121,13 +144,17 @@ function formatHour(value: string) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-function formatLocalDateTime(date: Date) {
+function formatLocalDate(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatLocalTime(date: Date) {
   const hour = String(date.getHours()).padStart(2, '0');
   const minute = String(date.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day}T${hour}:${minute}:00`;
+  return `${hour}:${minute}`;
 }
 
 function windWidth(windSpeed: number) {
@@ -260,6 +287,56 @@ const packingChipClass = css`
   line-height: 1;
 `;
 
+const controlsClass = css`
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+
+  @media (max-width: 760px) {
+    justify-content: flex-start;
+  }
+
+  @media (max-width: 520px) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: 100%;
+  }
+`;
+
+const fieldClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  min-width: 7.2rem;
+  color: var(--grey-80);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-bold);
+
+  @media (max-width: 520px) {
+    min-width: 0;
+  }
+`;
+
+const inputClass = css`
+  height: 2.14rem;
+  min-width: 0;
+  border: 1px solid var(--grey-opacity-white-70);
+  border-radius: 999px;
+  padding: 0 0.74rem;
+  background: var(--grey-opacity-40);
+  color: var(--grey-100);
+  font: inherit;
+  font-size: 0.82rem;
+  outline: none;
+  color-scheme: dark;
+
+  &:focus {
+    border-color: var(--primary-normal);
+  }
+`;
+
 const toggleClass = css`
   display: inline-flex;
   align-items: center;
@@ -274,6 +351,11 @@ const toggleClass = css`
 
   @media (max-width: 760px) {
     width: fit-content;
+  }
+
+  @media (max-width: 520px) {
+    grid-column: 1 / -1;
+    justify-content: center;
   }
 `;
 
@@ -800,10 +882,22 @@ const cardStatsClass = css`
             <span v-else :class="packingChipClass">{{ packingStatusMessage }}</span>
           </div>
         </div>
-        <button :class="toggleClass" type="button" @click="altitudeCorrection = !altitudeCorrection">
-          <span :class="[switchClass, altitudeCorrection && switchOnClass]" />
-          고도 보정
-        </button>
+        <div :class="controlsClass">
+          <label :class="fieldClass">
+            <span>출발일</span>
+            <input v-model="selectedStartDate" type="date" :class="inputClass" />
+          </label>
+          <label :class="fieldClass">
+            <span>출발 시간</span>
+            <select v-model="selectedStartTime" :class="inputClass">
+              <option v-for="time in departureTimeOptions" :key="time" :value="time">{{ time }}</option>
+            </select>
+          </label>
+          <button :class="toggleClass" type="button" @click="altitudeCorrection = !altitudeCorrection">
+            <span :class="[switchClass, altitudeCorrection && switchOnClass]" />
+            고도 보정
+          </button>
+        </div>
       </header>
 
       <div :class="layoutClass">
