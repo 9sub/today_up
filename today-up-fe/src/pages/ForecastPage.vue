@@ -708,31 +708,47 @@ const routeLineClass = css`
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.6rem;
-  align-content: stretch;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 1.6rem;
-    left: 12%;
-    right: 12%;
-    height: 2px;
-    background: var(--grey-opacity-white-70);
-  }
+  align-items: center;
+  padding: 0.15rem 0 0.05rem;
+  box-sizing: border-box;
 
   @media (max-width: 760px) {
     grid-template-columns: 1fr;
+    padding: 0;
 
-    &::before {
+    svg {
       display: none;
     }
+  }
+`;
+
+const routeCurveClass = css`
+  position: absolute;
+  inset: -0.15rem 0.25rem 0.05rem;
+  width: calc(100% - 0.5rem);
+  height: calc(100% - 0.25rem);
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+
+  path:first-of-type {
+    stroke: rgba(255, 255, 255, 0.18);
+    stroke-width: 18;
+    stroke-linecap: round;
+  }
+
+  path:last-of-type {
+    stroke: var(--primary-normal);
+    stroke-width: 5;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 0.45rem rgba(255, 221, 0, 0.32));
   }
 `;
 
 const weatherCardClass = css`
   position: relative;
   min-height: 0;
-  height: 100%;
+  height: 10.2rem;
   padding: 0.86rem 0.78rem;
   border-radius: 0.5rem;
   border: 1px solid var(--grey-opacity-white-80);
@@ -742,10 +758,22 @@ const weatherCardClass = css`
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  z-index: 1;
+  transition: transform 0.2s ease;
 
   @media (max-width: 760px) {
+    height: auto;
     min-height: 8.8rem;
+    transform: none;
   }
+`;
+
+const routeBaseCardClass = css`
+  transform: translateY(2.65rem);
+`;
+
+const routeSummitCardClass = css`
+  transform: translateY(-2.25rem);
 `;
 
 const markerClass = css`
@@ -983,7 +1011,15 @@ const cardStatsClass = css`
           </section>
 
           <div :class="routeLineClass">
-            <article v-for="item in displayCards" :key="item.key" :class="weatherCardClass">
+            <svg :class="routeCurveClass" viewBox="0 0 1000 220" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M 70 165 C 250 165 310 54 500 54 C 690 54 750 165 930 165" fill="none" />
+              <path d="M 70 165 C 250 165 310 54 500 54 C 690 54 750 165 930 165" fill="none" />
+            </svg>
+            <article
+              v-for="item in displayCards"
+              :key="item.key"
+              :class="[weatherCardClass, item.key === 'arrival' ? routeSummitCardClass : routeBaseCardClass]"
+            >
               <div :class="cardTopClass">
                 <div :class="cardTitleRowClass">
                   <div :class="markerClass">{{ item.marker }}</div>
