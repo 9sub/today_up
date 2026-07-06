@@ -1,33 +1,327 @@
-1# 오늘 오름
+# 오늘 오름
 
-_수환, 규섭, ~~예린~~_ 
+오늘 오름은 산행 전 산과 코스를 선택하면 출발 시각 기준의 산행 예보, 정상/하산 시점의 날씨 변화, 안전 특보, AI 준비물 추천을 한 화면에서 확인할 수 있는 등산 날씨 서비스입니다.
 
-## Docker 실행
+## 화면
 
-루트 디렉터리에서 백엔드, 워커, 프론트엔드, MySQL, 모니터링 스택을 함께 실행합니다.
+### 메인
 
-```bash
-docker compose up --build
+![메인 화면](docs/images/main-page.png)
+
+### 일기 예보
+
+![일기 예보 화면](docs/images/forecast-page.png)
+
+### 기상 특보
+
+![기상 특보 화면](docs/images/alert-page.png)
+
+## 주요 기능
+
+- 산 목록과 코스 목록 조회
+- 산별 카드 UI와 산 아래/정상 날씨 요약
+- 출발일과 출발 시간 기반 코스 예보 조회
+- 시작, 정상, 하산 예상 시점별 기온, 강수, 바람, 습도 제공
+- 고도 보정 옵션을 통한 정상 예보 비교
+- Redis Stream 기반 AI 준비물 추천 비동기 처리
+- 기상 특보 목록 조회와 SSE 실시간 수신
+- Swagger UI, Prometheus, Grafana 기반 API 문서와 모니터링
+
+## 기술 스택
+
+| 영역 | 기술 |
+| --- | --- |
+| Frontend | Vue 3, TypeScript, Vite, Vue Router, TanStack Vue Query, Emotion CSS |
+| Backend API | Java 21, Spring Boot 4, Spring Web MVC, Spring Security, Spring Data JPA, Spring Data Redis |
+| Worker | Spring Batch, Scheduler, KMA API 연동, Redis Stream Consumer, OpenAI API 연동 |
+| Database/Cache | MySQL 8.4, Redis 7.4 |
+| Infra/Monitoring | Docker Compose, Nginx, Prometheus, Grafana, cAdvisor, MySQL Exporter |
+
+## 아키텍처
+
+> 프로젝트 구조 이미지는 여기에 삽입해 주세요.
+
+```md
+![프로젝트 구조](docs/images/project-structure.png)
 ```
 
-백엔드 스키마 생성이 끝나면 `today-up-be/initdb/99_all.sql`이 자동으로 실행되어 로컬 초기 데이터가 적재됩니다.
-이후 `POST /api/dev/forecasts/seed-all`도 자동 실행되어 개발용 예보 데이터가 적재됩니다.
-AI 준비물 추천 결과는 Redis에 캐시되며 기본 TTL은 4시간입니다. 필요하면 `AI_PACKING_CACHE_TTL=PT6H`처럼 조정할 수 있습니다.
-OpenAI 직접 호출을 사용할 때는 루트 `.env`에 `OPENAI_API_KEY`를 넣고 `OPENAI_BASE_URL=https://api.openai.com/v1`로 둡니다.
+## 성능 개선 과정
 
-- Frontend: http://localhos1t:5173
-- Backend API: http://localhost:18081
-- Redis: localhost:16379
-- Swagger UI: http://localhost:18081/swagger-ui
-- Grafana: http://localhost:13000
+### 1. 재사용성 높은 데이터 캐시
+
+> Redis 캐싱 적용 전후 성능 비교 이미지는 여기에 삽입해 주세요.
+
+```md
+![Redis 캐싱 성능 비교](docs/images/performance-redis-cache.png)
+```
+
+코스 예보 조회는 같은 `courseId`, `startDateTime`, `altitudeCorrection` 조합으로 반복 요청될 가능성이 높습니다. 매 요청마다 코스, 산, 격자, 예보, 일출·일몰 데이터를 DB에서 다시 조합하면 동일한 응답을 만들기 위해 불필요한 DB 조회와 응답 생성 비용이 반복됩니다.
+
+이를 줄이기 위해 Redis cache-aside 전략을 적용했습니다.
+
+```text
+course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
+```
+
+처리 흐름은 다음과 같습니다.
+
+1. API 요청이 들어오면 Redis에서 코스 예보 응답을 먼저 조회합니다.
+2. 캐시 hit이면 DB 조합 없이 바로 응답합니다.
+3. 캐시 miss이면 기존 로직으로 예보 응답을 생성합니다.
+4. 생성된 응답을 TTL과 함께 Redis에 저장한 뒤 반환합니다.
+
+발표 자료 기준 실험에서는 Redis 캐싱 적용 전후 반복 조회 부하 지표가 약 `300ops/s`에서 `100ops/s` 수준으로 감소했습니다. 캐시 hit 구간에서는 DB repository 호출과 응답 생성 작업이 줄어들기 때문에 API와 DB의 반복 조회 부담을 낮출 수 있습니다.
+
+### 2. 캐시 스탬피드 방지
+
+> 캐시 스탬피드 문제와 해결 과정 이미지는 여기에 삽입해 주세요.
+
+```md
+![캐시 스탬피드 방지](docs/images/performance-cache-stampede.png)
+```
+
+캐시 스탬피드는 특정 key가 만료되는 순간 같은 데이터를 요청하는 다수의 요청이 동시에 cache miss를 만나고, 모든 요청이 DB 조회와 응답 재계산을 수행하는 문제입니다. 캐시를 도입했더라도 만료 시점에 부하가 한꺼번에 몰리면 DB와 API 서버에 순간적인 스파이크가 발생할 수 있습니다.
+
+오늘 오름은 Redis lock을 이용해 같은 cache key에 대한 동시 재계산을 제한했습니다.
+
+```text
+lock:course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
+```
+
+동작 방식은 다음과 같습니다.
+
+1. cache miss가 발생하면 먼저 Redis lock 획득을 시도합니다.
+2. lock을 획득한 1개 요청만 DB 조회와 응답 생성을 수행합니다.
+3. 나머지 요청은 짧게 대기한 뒤 Redis cache를 다시 조회합니다.
+4. lock 획득 요청이 캐시를 채우면 대기 요청은 직접 계산하지 않고 캐시 값을 반환합니다.
+5. 제한된 재시도 안에 캐시가 채워지지 않으면 fallback 경로로 직접 계산합니다.
+
+발표 자료의 cold-cache 동시 요청 실험에서는 총 80개 요청 중 19개 요청이 같은 cache key에 대해 lock 경합을 했고, 1개 요청만 lock을 획득해 cache를 생성했습니다. 나머지 18개 요청은 직접 계산하지 않고 대기 후 캐시를 재사용했습니다.
+
+### 3. AI 준비물 추천 캐시
+
+> AI 준비물 추천 캐시 구조 이미지는 여기에 삽입해 주세요.
+
+```md
+![AI 준비물 추천 캐시](docs/images/performance-ai-cache.png)
+```
+
+AI 준비물 추천은 외부 AI API 호출이 포함되어 일반 DB 조회보다 응답 시간이 길고 호출 비용이 발생합니다. 같은 산, 같은 코스, 같은 출발 시간대라면 사용자에게 필요한 준비물 추천은 동일한 예보 컨텍스트를 기반으로 생성되므로 매번 새 AI 응답을 생성할 필요가 없습니다.
+
+이를 위해 AI 추천 결과도 Redis에 저장합니다.
+
+```text
+ai-packing:{courseId}:{yyyyMMdd}:{timeBucket}:{altitudeCorrection}
+```
+
+`timeBucket`은 `night`, `morning`, `afternoon`, `evening`으로 나누어 분 단위 요청 차이를 하나의 시간대로 묶습니다. 준비물 추천은 분 단위로 달라질 가능성이 낮기 때문에, 날짜와 넓은 시간대를 기준으로 캐시 key를 설계해 재사용률을 높였습니다.
+
+적용 정책은 다음과 같습니다.
+
+- 성공한 AI 응답만 캐시합니다.
+- fallback/static 응답은 AI 결과처럼 캐시하지 않습니다.
+- 기본 TTL은 `AI_PACKING_CACHE_TTL=PT4H`입니다.
+- 동일한 코스, 날짜, 시간대, 고도 보정 조건의 반복 요청은 외부 AI 호출 없이 캐시된 추천을 반환합니다.
+
+이 방식으로 반복 요청에서 AI API 호출 수, 토큰 비용, tail latency를 줄이고, 외부 AI provider가 느리거나 불안정한 상황에서도 이미 생성된 추천을 안정적으로 재사용할 수 있습니다.
+
+## 프로젝트 구조
+
+```text
+.
+├── docker-compose.yml
+├── today-up-fe
+│   ├── src
+│   │   ├── components
+│   │   ├── composables
+│   │   ├── pages
+│   │   ├── router
+│   │   ├── styles
+│   │   └── types
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+└── today-up-be
+    ├── app-api
+    ├── app-common
+    ├── app-domain
+    ├── app-worker
+    ├── initdb
+    ├── monitoring
+    └── storage
+```
+
+### Backend Modules
+
+| 모듈 | 역할 |
+| --- | --- |
+| `app-api` | 클라이언트 API, 인증, Swagger, 정적 스토리지 서빙, 개발용 seed API |
+| `app-domain` | JPA Entity, Repository, 도메인 enum/model |
+| `app-common` | 공통 예외와 공통 웹 의존성 |
+| `app-worker` | 기상청 API 수집, 예보 배치 처리, AI 준비물 추천 비동기 처리 |
+
+## 실행 방법
+
+### 사전 준비
+
+- Docker Desktop
+- Java 21
+- Node.js 22 이상
+- pnpm
+
+Docker Compose 실행만 할 경우 Java, Node.js, pnpm은 로컬에 직접 설치하지 않아도 됩니다.
+
+### Docker Compose 실행
+
+루트 디렉터리에서 전체 스택을 실행합니다.
+
+```bash
+docker compose up -d --build
+```
+
+처음 실행하면 다음 순서로 초기화됩니다.
+
+1. MySQL, Redis 실행
+2. API 서버 실행 및 JPA 스키마 생성
+3. `today-up-be/initdb/99_all.sql` 초기 데이터 적재
+4. `POST /api/dev/forecasts/seed-all` 개발용 예보 데이터 적재
+5. Worker, Frontend, Prometheus, Grafana 실행
+
+서비스 접속 정보는 다음과 같습니다.
+
+| 서비스 | URL |
+| --- | --- |
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:18081 |
+| Swagger UI | http://localhost:18081/swagger-ui |
+| Redis | localhost:16379 |
+| MySQL | localhost:13306 |
+| Grafana | http://localhost:13000 |
+| Prometheus | http://localhost:19090 |
+| cAdvisor | http://localhost:18080 |
+
+컨테이너 상태 확인:
+
+```bash
+docker compose ps
+```
+
+로그 확인:
+
+```bash
+docker compose logs -f api
+docker compose logs -f worker
+```
+
+종료:
+
+```bash
+docker compose down
+```
+
+볼륨까지 삭제:
+
+```bash
+docker compose down -v
+```
+
+## 환경 변수
+
+루트 `.env` 또는 실행 환경에 값을 설정합니다. 개발용 기본값이 있는 항목은 비워도 애플리케이션이 실행될 수 있지만, 외부 API 연동 품질은 키 설정 여부에 따라 달라집니다.
+
+| 변수 | 설명 |
+| --- | --- |
+| `KMA_API_KEY` | 기상청 API 기본 키 |
+| `KMA_API_KEY_MOUNTAIN` | 산악 기상 API 키 |
+| `KMA_API_KEY_SHORT` | 단기 예보 API 키 |
+| `KMA_API_KEY_ULTRA` | 초단기 예보 API 키 |
+| `KMA_API_KEY_MIDTERM` | 중기 예보 API 키 |
+| `OPENAI_API_KEY` | OpenAI API 키 |
+| `OPENAI_BASE_URL` | OpenAI 호환 API base URL |
+| `OPENAI_MODEL` | AI 준비물 추천 모델 |
+| `AI_PACKING_CACHE_TTL` | AI 준비물 추천 Redis 캐시 TTL. 기본값 `PT4H` |
+| `JWT_SECRET_KEY` | JWT 서명 키 |
+| `GRAFANA_ADMIN_USER` | Grafana 관리자 계정 |
+| `GRAFANA_ADMIN_PASSWORD` | Grafana 관리자 비밀번호 |
+
+## 로컬 개발
+
+### Backend
+
+```bash
+cd today-up-be
+./gradlew :api:bootRun
+```
+
+Worker 실행:
+
+```bash
+cd today-up-be
+./gradlew :worker:bootRun
+```
+
+테스트:
+
+```bash
+cd today-up-be
+./gradlew test
+```
+
+### Frontend
+
+```bash
+cd today-up-fe
+pnpm install
+pnpm dev
+```
+
+프론트 개발 서버는 `vite.config.ts`의 proxy 설정을 통해 API 서버로 요청을 전달합니다.
+
+## 주요 API
+
+| Method | Path | 설명 |
+| --- | --- | --- |
+| `POST` | `/api/auth/sign-up` | 회원가입 |
+| `POST` | `/api/auth/sign-in` | 로그인 |
+| `GET` | `/api/users/me` | 내 프로필 조회 |
+| `GET` | `/api/mountains` | 산 목록 조회 |
+| `GET` | `/api/mountains/{mountainId}` | 산 상세 조회 |
+| `GET` | `/api/courses/{courseId}` | 코스 상세 조회 |
+| `GET` | `/api/forecasts` | 예보 조회 |
+| `GET` | `/api/card/mountain` | 산 카드 목록 조회 |
+| `GET` | `/api/card/mountain/{mountainId}/course` | 산별 코스 목록 조회 |
+| `GET` | `/api/card/course/{courseId}/forecast` | 코스별 산행 예보 조회 |
+| `GET` | `/api/card/course/{courseId}/packing-recommendation` | AI 준비물 추천 조회 |
+| `GET` | `/api/card/course/{courseId}/packing-recommendation/stream` | AI 준비물 추천 SSE 스트림 |
+| `GET` | `/api/dev/safety-alerts` | 개발용 기상 특보 목록 |
+| `GET` | `/api/dev/safety-alerts/stream` | 개발용 기상 특보 SSE 스트림 |
+
+상세 스펙은 실행 후 Swagger UI에서 확인할 수 있습니다.
+
+```text
+http://localhost:18081/swagger-ui
+```
+
+## 데이터
+
+- `today-up-be/initdb`에는 산, 코스, 이미지, 격자 좌표 초기 적재 SQL이 있습니다.
+- `today-up-be/storage/mountain`에는 산 이미지가 있습니다.
+- `today-up-be/storage/course`에는 코스 SVG 이미지가 있습니다.
+- Docker Compose 실행 시 `today-up-be/storage`가 API 컨테이너의 `/app/storage`로 마운트됩니다.
+
+## 모니터링
+
+Prometheus와 Grafana가 함께 실행됩니다.
+
 - Prometheus: http://localhost:19090
+- Grafana: http://localhost:13000
+- 기본 Grafana 계정은 별도 설정이 없으면 `admin` / `admin`입니다.
 
-## 일지
+Spring Actuator는 API와 Worker에서 `health`, `info`, `prometheus`, `metrics` 엔드포인트를 노출합니다.
 
-<a href = "https://far-jasmine-972.notion.site/DAY1_0515-361b7a564739808e9d22f9c7cfead6bf?source=copy_link">1주차(2026.05.15)</a>
+## 개발 일지
 
-<a href = "https://www.notion.so/DAY2_0522-368b7a5647398056a04eefdf9104b378?source=copy_link">2주차(2026.05.22)</a>
-
-<a href = "https://far-jasmine-972.notion.site/DAY3_0529-36fb7a564739804d8bfddcad8dae96b1?source=copy_link">3주차(2026.05.29)</a>
-
-<a href = "https://far-jasmine-972.notion.site/DAY4_0612-37db7a56473980de920ee08b9c889c47?source=copy_link">5주차(2026.06.12)</a>
+- [1주차 - 2026.05.15](https://far-jasmine-972.notion.site/DAY1_0515-361b7a564739808e9d22f9c7cfead6bf?source=copy_link)
+- [2주차 - 2026.05.22](https://www.notion.so/DAY2_0522-368b7a5647398056a04eefdf9104b378?source=copy_link)
+- [3주차 - 2026.05.29](https://far-jasmine-972.notion.site/DAY3_0529-36fb7a564739804d8bfddcad8dae96b1?source=copy_link)
+- [5주차 - 2026.06.12](https://far-jasmine-972.notion.site/DAY4_0612-37db7a56473980de920ee08b9c889c47?source=copy_link)
