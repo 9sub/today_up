@@ -12,10 +12,6 @@
 
 ![일기 예보 화면](docs/images/forecast-page.png)
 
-### 기상 특보
-
-![기상 특보 화면](docs/images/alert-page.png)
-
 ## 주요 기능
 
 - 산 목록과 코스 목록 조회
@@ -49,11 +45,9 @@
 
 ### 1. 재사용성 높은 데이터 캐시
 
-> Redis 캐싱 적용 전후 성능 비교 이미지는 여기에 삽입해 주세요.
+![Redis 캐싱 성능 비교, 전](docs/images/performance-redis-cache-before.png)
+![Redis 캐싱 성능 비교, 후](docs/images/performance-redis-cache-after.png)
 
-```md
-![Redis 캐싱 성능 비교](docs/images/performance-redis-cache.png)
-```
 
 코스 예보 조회는 같은 `courseId`, `startDateTime`, `altitudeCorrection` 조합으로 반복 요청될 가능성이 높습니다. 매 요청마다 코스, 산, 격자, 예보, 일출·일몰 데이터를 DB에서 다시 조합하면 동일한 응답을 만들기 위해 불필요한 DB 조회와 응답 생성 비용이 반복됩니다.
 
@@ -74,11 +68,8 @@ course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
 
 ### 2. 캐시 스탬피드 방지
 
-> 캐시 스탬피드 문제와 해결 과정 이미지는 여기에 삽입해 주세요.
-
-```md
 ![캐시 스탬피드 방지](docs/images/performance-cache-stampede.png)
-```
+
 
 캐시 스탬피드는 특정 key가 만료되는 순간 같은 데이터를 요청하는 다수의 요청이 동시에 cache miss를 만나고, 모든 요청이 DB 조회와 응답 재계산을 수행하는 문제입니다. 캐시를 도입했더라도 만료 시점에 부하가 한꺼번에 몰리면 DB와 API 서버에 순간적인 스파이크가 발생할 수 있습니다.
 
@@ -100,11 +91,9 @@ lock:course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
 
 ### 3. AI 준비물 추천 캐시
 
-> AI 준비물 추천 캐시 구조 이미지는 여기에 삽입해 주세요.
 
-```md
 ![AI 준비물 추천 캐시](docs/images/performance-ai-cache.png)
-```
+
 
 AI 준비물 추천은 외부 AI API 호출이 포함되어 일반 DB 조회보다 응답 시간이 길고 호출 비용이 발생합니다. 같은 산, 같은 코스, 같은 출발 시간대라면 사용자에게 필요한 준비물 추천은 동일한 예보 컨텍스트를 기반으로 생성되므로 매번 새 AI 응답을 생성할 필요가 없습니다.
 
