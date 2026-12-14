@@ -216,7 +216,7 @@ docker compose down -v
 
 ## 환경 변수
 
-루트 `.env` 또는 실행 환경에 값을 설정합니다. 개발용 기본값이 있는 항목은 비워도 애플리케이션이 실행될 수 있지만, 외부 API 연동 품질은 키 설정 여부에 따라 달라집니다.
+루트의 `.env.example`을 `.env`로 복사한 뒤 값을 채우거나, 실행 환경에 값을 설정합니다. `.env`는 저장소에 올리지 않습니다. 개발용 기본값이 있는 항목은 비워도 애플리케이션이 실행될 수 있지만, 외부 API 연동 품질은 키 설정 여부에 따라 달라집니다.
 
 | 변수 | 설명 |
 | --- | --- |
@@ -314,3 +314,8 @@ Spring Actuator는 API와 Worker에서 `health`, `info`, `prometheus`, `metrics`
 - [2주차 - 2026.05.22](https://www.notion.so/DAY2_0522-368b7a5647398056a04eefdf9104b378?source=copy_link)
 - [3주차 - 2026.05.29](https://far-jasmine-972.notion.site/DAY3_0529-36fb7a564739804d8bfddcad8dae96b1?source=copy_link)
 - [5주차 - 2026.06.12](https://far-jasmine-972.notion.site/DAY4_0612-37db7a56473980de920ee08b9c889c47?source=copy_link)
+
+## 결정 기록과 문제 해결 기록
+
+- [결정 기록](docs/adr/README.md): 왜 이렇게 만들었는지, 앞으로 무엇을 바꾸려 하는지
+- [문제 해결 기록](docs/troubleshooting.md): 겪은 문제의 증상, 원인, 해결 방법
