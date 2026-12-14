@@ -47,8 +47,10 @@ BEGIN
     SET xx = ra_val * SIN(theta) + xo_offset;
     SET yy = ro_val - ra_val * COS(theta) + yo_offset;
 
-    SET gx = CAST(xx + 0.5 AS SIGNED);
-    SET gy = CAST(yy + 0.5 AS SIGNED);
+    -- KMA grid number = FLOOR(value + 1.5). CAST(... AS SIGNED) rounds instead of truncating,
+    -- so CAST(value + 0.5 AS SIGNED) lands on the neighbouring cell for half of all points.
+    SET gx = FLOOR(xx + 1.5);
+    SET gy = FLOOR(yy + 1.5);
 
     SELECT MIN(id) INTO gid
     FROM grid
