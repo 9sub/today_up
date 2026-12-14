@@ -413,10 +413,7 @@ public class ForecastService {
         GridEntity grid = mountain.getGridEntity();
         ForecastEntity forecast = grid == null
                 ? null
-                : forecastJpaRepository.findTop24ByGridEntityIdAndTypeOrderByDateTimeAsc(grid.getId(), ForecastType.SHORT)
-                .stream()
-                .findFirst()
-                .orElse(null);
+                : findCurrentForecast(grid.getId(), LocalDateTime.now()).orElse(null);
 
         WeatherMetricResponse weatherMetric = forecast == null
                 ? null
@@ -435,6 +432,13 @@ public class ForecastService {
                 mountain.getDescription(),
                 weatherMetric
         );
+    }
+
+    // 현재 시각 이후 가장 가까운 예보를 쓰고, 없으면 저장된 예보 중 가장 최근 것을 쓴다.
+    private Optional<ForecastEntity> findCurrentForecast(Integer gridId, LocalDateTime now) {
+        return forecastJpaRepository
+                .findFirstByGridEntityIdAndTypeAndDateTimeGreaterThanEqualOrderByDateTimeAsc(gridId, ForecastType.SHORT, now)
+                .or(() -> forecastJpaRepository.findFirstByGridEntityIdAndTypeOrderByDateTimeDesc(gridId, ForecastType.SHORT));
     }
 
     private ForecastCardResponse toForecastCard(
