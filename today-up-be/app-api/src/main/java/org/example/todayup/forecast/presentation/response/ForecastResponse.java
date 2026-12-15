@@ -8,7 +8,7 @@ public record ForecastResponse(
         LocalDateTime dateTime,
         double temperature,
         String precipitation,
-        double precipitationProbability,
+        Double precipitationProbability,
         PrecipitationType precipitationType,
         Sky sky,
         double humidity,

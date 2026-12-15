@@ -377,10 +377,12 @@ public class ForecastService {
                 : new WeatherMetricResponse(
                 forecast.getDateTime(),
                 forecast.getPrecipitationType(),
+                forecast.getPrecipitationType().description(),
                 forecast.getSky(),
                 forecast.getTemperature(),
                 forecast.getWindSpeed(),
                 forecast.getPrecipitation(),
+                forecast.getPrecipitationProbability(),
                 forecast.getHumidity()
         );
         return new MountainCardResponse(
@@ -420,8 +422,10 @@ public class ForecastService {
                 apparentTemperature,
                 createTemperatureDescription(temperature),
                 forecast.getPrecipitation(),
+                forecast.getPrecipitationProbability(),
                 createProbabilityDescription(forecast),
                 forecast.getPrecipitationType(),
+                forecast.getPrecipitationType().description(),
                 forecast.getSky(),
                 forecast.getSky().description(),
                 windSpeed,
@@ -560,6 +564,9 @@ public class ForecastService {
     }
 
     private String createProbabilityDescription(ForecastEntity forecast) {
+        if (forecast.getPrecipitationProbability() == null) {
+            return "강수확률 정보 없음";
+        }
         if (forecast.getPrecipitationProbability() <= 0.0) {
             return "강수 가능성 낮음";
         }

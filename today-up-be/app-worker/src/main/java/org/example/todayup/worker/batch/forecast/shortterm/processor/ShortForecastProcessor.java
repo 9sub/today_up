@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.DailyTemperatureRow;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ForecastGrid;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ShortForecastBatchItem;
@@ -137,12 +138,20 @@ public class ShortForecastProcessor implements ItemProcessor<ForecastGrid, Short
                 precipitation,
                 forecastValueMapper.mapSky(values.getOrDefault("SKY", "4")),
                 forecastValueMapper.parseDouble(values.get("REH"), 0.0),
-                forecastValueMapper.derivePrecipitationType(precipitation, snowAccumulation),
+                mapPrecipitationType(values.get("PTY"), precipitation, snowAccumulation),
                 forecastValueMapper.mapWindDirection(values.getOrDefault("VEC", "0")),
                 forecastValueMapper.parseDouble(values.get("WSD"), 0.0),
                 forecastValueMapper.parseDouble(values.get("POP"), 0.0),
                 snowAccumulation
         );
+    }
+
+    // 비·눈 구분은 기상청이 준 값을 그대로 쓴다. 그 값이 빠져서 왔을 때만 강수량과 적설량으로 짐작한다.
+    private PrecipitationType mapPrecipitationType(String code, String precipitation, String snowAccumulation) {
+        if (code == null || code.isBlank()) {
+            return forecastValueMapper.derivePrecipitationType(precipitation, snowAccumulation);
+        }
+        return forecastValueMapper.mapPrecipitationType(code);
     }
 
     private List<DailyTemperatureRow> mapToDailyTemperatures(int gridId, List<ShortForecastItem> items) {

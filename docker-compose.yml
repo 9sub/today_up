@@ -195,9 +195,9 @@ services:
           path: ./today-up-fe/nginx.conf
         - action: rebuild
           path: ./today-up-fe/Dockerfile
+    # api에 의존한다고 적으면 화면을 다시 빌드할 때마다 api도 새로 만들어지고 시작되지 않은 채 남는다.
+    # api가 늦게 떠도 nginx가 주소를 계속 다시 찾으므로 적지 않는다.
     depends_on:
-      api:
-        condition: service_started
       init-data:
         condition: service_completed_successfully
     ports:

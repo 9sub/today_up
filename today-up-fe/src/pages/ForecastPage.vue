@@ -5,6 +5,7 @@ import { css } from '@emotion/css';
 import useCourseForecast from '../composables/useCourseForecast';
 import useApiQuery from '../composables/useApiQuery';
 import bgFixed from '../assets/Bg-fixed.png';
+import { precipitationLabel, precipitationProbabilityLabel } from '../utils/precipitation';
 
 interface CourseDetail {
   id: number;
@@ -979,14 +980,14 @@ const badBadgeClass = css`
 `;
 
 const cardStatsClass = css`
-  margin-top: 0.72rem;
+  margin-top: 0.3rem;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.42rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
 
   p {
     min-width: 0;
-    padding: 0.5rem 0.46rem;
+    padding: 0.28rem 0.46rem;
     border-radius: 0.38rem;
     background: var(--grey-opacity-50);
     font-size: 0.68rem;
@@ -999,9 +1000,18 @@ const cardStatsClass = css`
     color: var(--grey-100);
     font-size: 0.82rem;
   }
+`;
 
-  @media (max-width: 560px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+const precipitationRowClass = css`
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  white-space: nowrap;
+
+  strong {
+    margin-top: 0;
   }
 `;
 </script>
@@ -1161,9 +1171,9 @@ const cardStatsClass = css`
               </div>
               <div :class="cardStatsClass">
                 <p>체감<strong>{{ item.card ? `${item.card.apparentTemperature}°` : '--' }}</strong></p>
-                <p>강수<strong>{{ item.card?.precipitation ?? '--' }}</strong></p>
                 <p>바람<strong>{{ item.card ? `${item.card.windSpeed}m/s` : '--' }}</strong></p>
                 <p>습도<strong>{{ item.card ? `${item.card.humidity}%` : '--' }}</strong></p>
+                <p :class="precipitationRowClass">{{ item.card ? precipitationProbabilityLabel(item.card) : '강수' }}<strong>{{ item.card ? precipitationLabel(item.card) : '--' }}</strong></p>
               </div>
             </article>
           </div>

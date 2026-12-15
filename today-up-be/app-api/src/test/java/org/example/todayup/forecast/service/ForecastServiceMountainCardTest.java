@@ -126,6 +126,34 @@ class ForecastServiceMountainCardTest {
         assertThat(forecastService.getCourseForecast(findTestCourseId(), nextHour.plusHours(1)).startCard()).isNull();
     }
 
+    @Test
+    void cardsShowPrecipitationProbabilityAndType() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(grid, nextHour, 0.0, 60.0, PrecipitationType.SNOW);
+
+        MountainCardResponse card = findTestMountainCard();
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), nextHour);
+
+        assertThat(card.weatherMetric().precipitationProbability()).isEqualTo(60.0);
+        assertThat(card.weatherMetric().precipitationTypeDescription()).isEqualTo("눈");
+        assertThat(response.startCard().precipitationProbability()).isEqualTo(60.0);
+        assertThat(response.startCard().precipitationTypeDescription()).isEqualTo("눈");
+    }
+
+    @Test
+    void missingPrecipitationProbabilityStaysEmptyInsteadOfZero() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(grid, nextHour, 0.0, null, PrecipitationType.NONE);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), nextHour);
+
+        assertThat(findTestMountainCard().weatherMetric().precipitationProbability()).isNull();
+        assertThat(response.startCard().precipitationProbability()).isNull();
+        assertThat(response.startCard().probabilityDescription()).isEqualTo("강수확률 정보 없음");
+    }
+
     private Long findTestCourseId() {
         return forecastService.getCourseOptions(findTestMountainCard().mountainId()).getFirst().courseId();
     }
@@ -160,14 +188,24 @@ class ForecastServiceMountainCardTest {
     }
 
     private void saveForecast(GridEntity grid, LocalDateTime dateTime, double temperature) {
+        saveForecast(grid, dateTime, temperature, 10.0, PrecipitationType.NONE);
+    }
+
+    private void saveForecast(
+            GridEntity grid,
+            LocalDateTime dateTime,
+            double temperature,
+            Double precipitationProbability,
+            PrecipitationType precipitationType
+    ) {
         forecastJpaRepository.save(ForecastEntity.builder()
                 .gridEntity(grid)
                 .type(ForecastType.SHORT)
                 .dateTime(dateTime)
                 .temperature(temperature)
                 .precipitation("강수없음")
-                .precipitationProbability(10.0)
-                .precipitationType(PrecipitationType.NONE)
+                .precipitationProbability(precipitationProbability)
+                .precipitationType(precipitationType)
                 .sky(Sky.SUNNY)
                 .humidity(50.0)
                 .windDir(WindDirection.SW)

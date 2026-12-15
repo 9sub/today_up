@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { css } from '@emotion/css';
 import type { MountainData } from '../types/mountainTypes';
+import { precipitationLabel, precipitationProbabilityLabel } from '../utils/precipitation';
 
 const props = defineProps<MountainData & { isDimmed?: boolean; isHovered?: boolean }>();
 
@@ -166,8 +167,8 @@ const alertClass = computed(() => css`
             <strong>{{ props.weatherMetric ? `${props.weatherMetric.windSpeed}m/s` : NO_DATA }}</strong>
           </div>
           <div :class="metricClass">
-            <span>강수</span>
-            <strong>{{ props.weatherMetric ? props.weatherMetric.precipitation : NO_DATA }}</strong>
+            <span>{{ props.weatherMetric ? precipitationProbabilityLabel(props.weatherMetric) : '강수' }}</span>
+            <strong>{{ props.weatherMetric ? precipitationLabel(props.weatherMetric) : NO_DATA }}</strong>
           </div>
           <div :class="metricClass">
             <span>습도</span>
