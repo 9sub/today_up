@@ -45,6 +45,29 @@ def compact(value: str) -> str:
     return value
 
 
+# 산마다 정상의 위도와 경도. 기상청 산악예보 응답에 적힌 값이며 일출·일몰 계산에 쓴다.
+MOUNTAIN_LOCATION = {
+    1: ("38.119169", "128.465222"),
+    3: ("37.7941", "128.5431"),
+    5: ("37.365167", "128.055611"),
+    7: ("37.0964", "128.9161"),
+    40: ("37.6587", "126.978"),
+    53: ("36.3423", "127.2057"),
+    57: ("36.543286", "127.870856"),
+    59: ("36.886114", "128.105736"),
+    62: ("34.7667", "126.7041"),
+    65: ("35.124", "127.0089"),
+    75: ("35.47832", "126.88919"),
+    77: ("35.859067", "127.745839"),
+    86: ("35.3371", "127.7306"),
+    88: ("35.823125", "128.120825"),
+    105: ("36.3895", "129.1627"),
+    107: ("36.9574", "128.4844"),
+    112: ("36.016389", "128.695"),
+    118: ("33.360983", "126.535581"),
+}
+
+
 def parse_course_files(source: Path):
     course_files = sorted(source.glob("insert_*_courses_ensure_grid.sql"))
     mountains = {}
@@ -311,16 +334,19 @@ DELIMITER ;
         altitude, fallback_description = MOUNTAIN_META.get(mountain, (0, f"{mountain} 등산 코스 데이터입니다."))
         altitude = source_meta.get("altitude", altitude)
         description = source_meta.get("description", fallback_description)
+        latitude, longitude = MOUNTAIN_LOCATION.get(meta["code"], (meta["lat"], meta["lon"]))
         image_id = mountain_image_ids.get(mountain)
         image_sql_value = str(image_id) if image_id is not None else "NULL"
-        mountain_sql.append(f"""INSERT INTO mountain (code, name, altitude, description, grid_id, image_id)
-SELECT {meta["code"]}, {sql_quote(mountain)}, {altitude}, {sql_quote(description)},
+        mountain_sql.append(f"""INSERT INTO mountain (code, name, altitude, latitude, longitude, description, grid_id, image_id)
+SELECT {meta["code"]}, {sql_quote(mountain)}, {altitude}, {latitude}, {longitude}, {sql_quote(description)},
        ensure_grid_id({meta["lon"]}, {meta["lat"]}), {image_sql_value}
 WHERE NOT EXISTS (SELECT 1 FROM mountain WHERE code = {meta["code"]});
 
 UPDATE mountain
 SET name = {sql_quote(mountain)},
     altitude = {altitude},
+    latitude = {latitude},
+    longitude = {longitude},
     description = {sql_quote(description)},
     grid_id = ensure_grid_id({meta["lon"]}, {meta["lat"]}),
     image_id = {image_sql_value}

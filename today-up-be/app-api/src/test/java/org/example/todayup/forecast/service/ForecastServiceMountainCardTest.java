@@ -2,7 +2,9 @@ package org.example.todayup.forecast.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.forecast.domain.PrecipitationType;
@@ -111,8 +113,30 @@ class ForecastServiceMountainCardTest {
         assertThat(response.arrivalCard().temperature()).isEqualTo(5.0);
         assertThat(response.startCard().highestTemperature()).isEqualTo(7.0);
         assertThat(response.startCard().lowestTemperature()).isNull();
-        assertThat(response.sunrise()).isNull();
-        assertThat(response.sunset()).isNull();
+    }
+
+    @Test
+    void courseForecastCalculatesSunTimeFromMountainLocation() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime startAt = LocalDate.of(2026, 12, 15).atTime(9, 0);
+        saveForecast(grid, startAt, 5.0);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), startAt);
+
+        assertThat(response.sunrise()).isEqualTo(LocalTime.of(7, 39));
+        assertThat(response.sunset()).isEqualTo(LocalTime.of(17, 15));
+        assertThat(response.startCard().sunset()).isEqualTo(LocalTime.of(17, 15));
+    }
+
+    @Test
+    void courseForecastUsesActualTemperatureWhenWindIsWeak() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime startAt = LocalDate.of(2026, 12, 15).atTime(9, 0);
+        saveForecast(grid, startAt, -3.0);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), startAt);
+
+        assertThat(response.startCard().apparentTemperature()).isEqualTo(-3.0);
     }
 
     @Test
@@ -171,6 +195,8 @@ class ForecastServiceMountainCardTest {
                 .code(9999)
                 .name(MOUNTAIN_NAME)
                 .altitude(1000)
+                .latitude(37.5665)
+                .longitude(126.978)
                 .description("테스트용 산")
                 .gridEntity(grid)
                 .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/mountain.png")))

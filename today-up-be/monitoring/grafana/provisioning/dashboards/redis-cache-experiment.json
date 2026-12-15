@@ -292,7 +292,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (repository, method) (increase(spring_data_repository_invocations_seconds_count{job=\"today-up-api\", repository=~\"CourseJpaRepository|CoursePointJpaRepository|ForecastJpaRepository|DailyTemperatureJpaRepository|SunTimeJpaRepository\", method=~\"findById|findAllByCourseEntityIdOrderByIdAsc|findAllByGridEntityIdInAndTypeOrderByDateTimeAsc|findFirstByGridEntityIdAndDate|findFirstByMountainEntityIdAndDate\"}[5m])) or vector(0)",
+          "expr": "sum by (repository, method) (increase(spring_data_repository_invocations_seconds_count{job=\"today-up-api\", repository=~\"CourseJpaRepository|CoursePointJpaRepository|ForecastJpaRepository|DailyTemperatureJpaRepository\", method=~\"findById|findAllByCourseEntityIdOrderByIdAsc|findAllByGridEntityIdInAndTypeOrderByDateTimeAsc|findFirstByGridEntityIdAndDate|findFirstByMountainEntityIdAndDate\"}[5m])) or vector(0)",
           "legendFormat": "{{repository}}.{{method}}"
         }
       ],

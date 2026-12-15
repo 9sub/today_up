@@ -4,11 +4,10 @@ import java.util.List;
 
 public record MountainForecastBatchItem(
         MountainForecastTarget target,
-        List<MountainForecastRow> forecasts,
-        List<SunTimeRow> sunTimes
+        List<MountainForecastRow> forecasts
 ) {
 
     public static MountainForecastBatchItem empty(MountainForecastTarget target) {
-        return new MountainForecastBatchItem(target, List.of(), List.of());
+        return new MountainForecastBatchItem(target, List.of());
     }
 }

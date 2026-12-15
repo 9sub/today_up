@@ -14,6 +14,7 @@ import org.example.todayup.ai.PackingRecommendationRequest;
 import org.example.todayup.ai.PackingRecommendationResponse;
 import org.example.todayup.ai.service.PackingRecommendationService;
 import org.example.todayup.exception.TodayUpException;
+import org.example.todayup.forecast.domain.ApparentTemperature;
 import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.forecast.entity.DailyTemperatureEntity;
@@ -30,15 +31,14 @@ import org.example.todayup.forecast.repository.DailyTemperatureJpaRepository;
 import org.example.todayup.forecast.repository.ForecastJpaRepository;
 import org.example.todayup.grid.entity.GridEntity;
 import org.example.todayup.image.entity.ImageEntity;
+import org.example.todayup.mountain.domain.SunTime;
 import org.example.todayup.mountain.entity.CourseEntity;
 import org.example.todayup.mountain.entity.CoursePointEntity;
 import org.example.todayup.mountain.entity.MountainEntity;
-import org.example.todayup.mountain.entity.SunTimeEntity;
 import org.example.todayup.mountain.exception.MountainExceptionCode;
 import org.example.todayup.mountain.repository.CourseJpaRepository;
 import org.example.todayup.mountain.repository.CoursePointJpaRepository;
 import org.example.todayup.mountain.repository.MountainJpaRepository;
-import org.example.todayup.mountain.repository.SunTimeJpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -57,7 +57,6 @@ public class ForecastService {
     private final MountainJpaRepository mountainJpaRepository;
     private final CourseJpaRepository courseJpaRepository;
     private final CoursePointJpaRepository coursePointJpaRepository;
-    private final SunTimeJpaRepository sunTimeJpaRepository;
     private final PackingRecommendationService packingRecommendationService;
     private final CourseForecastRedisCacheService courseForecastRedisCacheService;
 
@@ -108,7 +107,7 @@ public class ForecastService {
         CourseEntity course = courseJpaRepository.findById(courseId)
                 .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
         MountainEntity mountain = course.getMountainEntity();
-        SunTimeEntity sunTime = findSunTime(mountain, date == null ? LocalDate.now() : date).orElse(null);
+        SunTime sunTime = calculateSunTime(mountain, date == null ? LocalDate.now() : date);
 
         return new CourseCardSummaryResponse(
                 mountain.getId(),
@@ -119,8 +118,8 @@ public class ForecastService {
                 getImageUrl(course.getImageEntity()),
                 course.getTotalDistance(),
                 course.getTotalDuration(),
-                sunTime == null ? null : sunTime.getSunrise(),
-                sunTime == null ? null : sunTime.getSunset()
+                sunTime == null ? null : sunTime.sunrise(),
+                sunTime == null ? null : sunTime.sunset()
         );
     }
 
@@ -197,8 +196,8 @@ public class ForecastService {
                 context.startAt(),
                 context.arrivalAt(),
                 context.descentAt(),
-                context.sunTime() == null ? null : context.sunTime().getSunrise(),
-                context.sunTime() == null ? null : context.sunTime().getSunset(),
+                context.sunTime() == null ? null : context.sunTime().sunrise(),
+                context.sunTime() == null ? null : context.sunTime().sunset(),
                 context.hourlyForecasts(),
                 null
         );
@@ -272,7 +271,7 @@ public class ForecastService {
         ForecastEntity startForecast = findForecastAtOrAfter(surfaceForecasts, startAt);
         ForecastEntity arrivalForecast = findForecastAtOrAfter(summitForecasts, arrivalAt);
         ForecastEntity descentForecast = findForecastAtOrAfter(surfaceForecasts, descentAt);
-        SunTimeEntity sunTime = findSunTime(mountain, startAt.toLocalDate()).orElse(null);
+        SunTime sunTime = calculateSunTime(mountain, startAt.toLocalDate());
         DailyTemperatureEntity dailyTemperature = findDailyTemperature(surfaceGrid, startAt.toLocalDate()).orElse(null);
 
         ForecastCardResponse startCard = toForecastCard("출발", startForecast, sunTime, dailyTemperature);
@@ -305,7 +304,7 @@ public class ForecastService {
             ForecastCardResponse startCard,
             ForecastCardResponse arrivalCard,
             ForecastCardResponse descentCard,
-            SunTimeEntity sunTime,
+            SunTime sunTime,
             List<ForecastEntity> orderedForecasts,
             List<ForecastResponse> hourlyForecasts,
             GridEntity surfaceGrid,
@@ -404,7 +403,7 @@ public class ForecastService {
     private ForecastCardResponse toForecastCard(
             String title,
             ForecastEntity forecast,
-            SunTimeEntity sunTime,
+            SunTime sunTime,
             DailyTemperatureEntity dailyTemperature
     ) {
         if (forecast == null) {
@@ -413,7 +412,12 @@ public class ForecastService {
 
         double temperature = forecast.getTemperature();
         double windSpeed = forecast.getWindSpeed();
-        double apparentTemperature = calculateApparentTemperature(temperature, windSpeed, forecast.getHumidity());
+        double apparentTemperature = ApparentTemperature.calculate(
+                forecast.getDateTime().toLocalDate(),
+                temperature,
+                windSpeed,
+                forecast.getHumidity()
+        );
         return new ForecastCardResponse(
                 title,
                 forecast.getDateTime(),
@@ -435,8 +439,8 @@ public class ForecastService {
                 dailyTemperature == null ? null : dailyTemperature.getHighestTemperature(),
                 dailyTemperature == null ? null : dailyTemperature.getLowestTemperature(),
                 forecast.getWindDir().description(),
-                sunTime == null ? null : sunTime.getSunrise(),
-                sunTime == null ? null : sunTime.getSunset()
+                sunTime == null ? null : sunTime.sunrise(),
+                sunTime == null ? null : sunTime.sunset()
         );
     }
 
@@ -603,25 +607,11 @@ public class ForecastService {
         return "산행하기 무난한 기온입니다.";
     }
 
-    private double calculateApparentTemperature(double temperature, double windSpeed, double humidity) {
-        double windChill = 13.12
-                + 0.6215 * temperature
-                - 11.37 * Math.pow(Math.max(windSpeed * 3.6, 0.1), 0.16)
-                + 0.3965 * temperature * Math.pow(Math.max(windSpeed * 3.6, 0.1), 0.16);
-        if (temperature <= 10.0 && windSpeed > 1.3) {
-            return roundOneDecimal(windChill);
+    private SunTime calculateSunTime(MountainEntity mountain, LocalDate date) {
+        if (mountain.getLatitude() == null || mountain.getLongitude() == null) {
+            return null;
         }
-        if (temperature >= 27.0 && humidity >= 40.0) {
-            return roundOneDecimal(temperature + (humidity - 40.0) * 0.04);
-        }
-        return roundOneDecimal(temperature - Math.min(windSpeed * 0.2, 2.0));
-    }
-
-    private Optional<SunTimeEntity> findSunTime(MountainEntity mountain, LocalDate date) {
-        if (mountain == null || mountain.getId() == null) {
-            return Optional.empty();
-        }
-        return sunTimeJpaRepository.findFirstByMountainEntityIdAndDate(mountain.getId(), date);
+        return SunTime.of(date, mountain.getLatitude(), mountain.getLongitude());
     }
 
     private Optional<DailyTemperatureEntity> findDailyTemperature(GridEntity grid, LocalDate date) {
@@ -629,10 +619,6 @@ public class ForecastService {
             return Optional.empty();
         }
         return dailyTemperatureJpaRepository.findFirstByGridEntityIdAndDate(grid.getId(), date);
-    }
-
-    private double roundOneDecimal(double value) {
-        return Math.round(value * 10.0) / 10.0;
     }
 
     private String getImageUrl(ImageEntity image) {

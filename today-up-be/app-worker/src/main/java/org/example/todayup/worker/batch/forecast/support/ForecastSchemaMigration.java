@@ -28,13 +28,6 @@ public class ForecastSchemaMigration implements ApplicationRunner {
         }
 
         try {
-            jdbcTemplate.execute("ALTER TABLE sun_time MODIFY COLUMN sunset TIME NULL");
-            log.info("Ensured sun_time.sunset column can be empty.");
-        } catch (RuntimeException exception) {
-            log.warn("Skip sun_time.sunset schema migration. reason={}", exception.getMessage());
-        }
-
-        try {
             jdbcTemplate.execute("""
                     CREATE TABLE IF NOT EXISTS midterm_forecast (
                         id BIGINT AUTO_INCREMENT PRIMARY KEY,
