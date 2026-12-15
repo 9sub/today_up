@@ -76,10 +76,9 @@ public class ForecastController {
             @PathVariable Long courseId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime startDateTime,
-            @RequestParam(defaultValue = "false") boolean altitudeCorrection
+            LocalDateTime startDateTime
     ) {
-        return ResponseEntity.ok(forecastService.getCourseForecast(courseId, startDateTime, altitudeCorrection));
+        return ResponseEntity.ok(forecastService.getCourseForecast(courseId, startDateTime));
     }
 
     @GetMapping("/card/course/{courseId}/packing-recommendation")
@@ -87,10 +86,9 @@ public class ForecastController {
             @PathVariable Long courseId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime startDateTime,
-            @RequestParam(defaultValue = "false") boolean altitudeCorrection
+            LocalDateTime startDateTime
     ) {
-        return ResponseEntity.ok(forecastService.getPackingRecommendation(courseId, startDateTime, altitudeCorrection));
+        return ResponseEntity.ok(forecastService.getPackingRecommendation(courseId, startDateTime));
     }
 
     @GetMapping("/card/course/{courseId}/packing-recommendation/stream")
@@ -98,9 +96,8 @@ public class ForecastController {
             @PathVariable Long courseId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime startDateTime,
-            @RequestParam(defaultValue = "false") boolean altitudeCorrection
+            LocalDateTime startDateTime
     ) {
-        return forecastService.streamPackingRecommendation(courseId, startDateTime, altitudeCorrection);
+        return forecastService.streamPackingRecommendation(courseId, startDateTime);
     }
 }

@@ -16,24 +16,20 @@ export interface ForecastCardData {
   windSpeedDescription: string;
   humidity: number;
   humidityDescription: string;
-  highestTemperature: number;
-  lowestTemperature: number;
+  highestTemperature: number | null;
+  lowestTemperature: number | null;
   windDirection?: string;
   sunrise?: string | null;
   sunset?: string | null;
-  theoreticalTemperature?: number | null;
-  theoreticalWindSpeed?: number | null;
   title?: string;
 }
 
 export interface CourseForecast {
-  startCard: ForecastCardData;
-  arrivalCard: ForecastCardData;
-  adjustedArrivalCard: ForecastCardData;
-  descentCard: ForecastCardData;
+  startCard: ForecastCardData | null;
+  arrivalCard: ForecastCardData | null;
+  descentCard: ForecastCardData | null;
   courseAltitude: number;
   recommendComment: string;
-  adjustedRecommendComment: string;
   mountainId: number;
   mountainName: string;
   courseId: number;
@@ -45,7 +41,6 @@ export interface CourseForecast {
   descentDateTime: string;
   sunrise: string | null;
   sunset: string | null;
-  altitudeCorrectionApplied: boolean;
   aiPackingRecommendation?: {
     summary: string;
     essentials: string[];

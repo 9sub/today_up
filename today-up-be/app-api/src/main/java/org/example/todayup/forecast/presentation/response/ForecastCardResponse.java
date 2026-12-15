@@ -21,12 +21,10 @@ public record ForecastCardResponse(
         String windSpeedDescription,
         double humidity,
         String humidityDescription,
-        double highestTemperature,
-        double lowestTemperature,
+        Double highestTemperature,
+        Double lowestTemperature,
         String windDirection,
         LocalTime sunrise,
-        LocalTime sunset,
-        Double theoreticalTemperature,
-        Double theoreticalWindSpeed
+        LocalTime sunset
 ) {
 }

@@ -4,13 +4,14 @@ export interface MountainData {
     mountainImageUrl: string;
     mountainDescription: string;
     weatherMetric: {
+        dateTime: string;
         precipitationType: string;
         sky: string;
-        surfaceTemperature: number;
-        topTemperature: number;
-        surfaceWindSpeed: number;
-        topWindSpeed: number;
-    };
+        temperature: number;
+        windSpeed: number;
+        precipitation: string;
+        humidity: number;
+    } | null;
     safetyAlert?: {
         type: string;
         level: string;

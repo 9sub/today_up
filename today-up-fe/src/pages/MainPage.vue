@@ -7,9 +7,7 @@ import MountainCard from '../components/MountainCard.vue';
 import useMountainsData from '../composables/useMountainsData';
 import useCoursesData from '../composables/useCoursesData';
 import { refactorCoursesDataToOptions, refactorMountainDataToOptions } from '../utils/utils';
-import type { MountainData } from '../types/mountainTypes';
 import bg from '../assets/bg.png';
-import mainImg from '../assets/mainImg.png';
 
 const router = useRouter();
 const isOpen = ref(false);
@@ -19,47 +17,18 @@ const selectedWeekdayId = ref(1);
 const hoveredCardId = ref<number | null>(null);
 const flippedCardId = ref<number | null>(null);
 
-const fallbackMountains: MountainData[] = [
-  {
-    mountainId: 1,
-    mountainName: '북한산',
-    mountainImageUrl: mainImg,
-    mountainDescription: '오늘의 산 날씨를 확인할 수 있습니다.',
-    weatherMetric: {
-      precipitationType: 'NONE',
-      sky: 'SUNNY',
-      surfaceTemperature: 24,
-      topTemperature: 19,
-      surfaceWindSpeed: 1.6,
-      topWindSpeed: 2.3,
-    },
-  },
-  {
-    mountainId: 2,
-    mountainName: '관악산',
-    mountainImageUrl: mainImg,
-    mountainDescription: '코스를 선택해 예보 화면으로 이동합니다.',
-    weatherMetric: {
-      precipitationType: 'NONE',
-      sky: 'CLOUDY',
-      surfaceTemperature: 23,
-      topTemperature: 18,
-      surfaceWindSpeed: 1.4,
-      topWindSpeed: 2.1,
-    },
-  },
-];
-
 const mountainsQuery = useMountainsData();
 const coursesQuery = useCoursesData(selectedMountainId);
 const alerts = ref<{ area: string; type: string; level: string; message: string }[]>([]);
 
-const mountains = computed(() => {
-  const source = mountainsQuery.data.value?.length ? mountainsQuery.data.value : fallbackMountains;
-  return source.map((mountain) => ({
-    ...mountain,
-    safetyAlert: alerts.value.find((alert) => alert.area.includes(mountain.mountainName) || mountain.mountainName.includes(alert.area)),
-  }));
+const mountains = computed(() => (mountainsQuery.data.value ?? []).map((mountain) => ({
+  ...mountain,
+  safetyAlert: alerts.value.find((alert) => alert.area.includes(mountain.mountainName) || mountain.mountainName.includes(alert.area)),
+})));
+const mountainsMessage = computed(() => {
+  if (mountains.value.length) return '';
+  if (mountainsQuery.isPending.value) return '산 정보를 불러오는 중입니다.';
+  return mountainsQuery.isError.value ? '산 정보를 불러오지 못했습니다.' : '산 정보 없음';
 });
 const mountainOptions = computed(() => refactorMountainDataToOptions(mountains.value));
 const activeCardId = computed(() => hoveredCardId.value ?? flippedCardId.value);
@@ -158,6 +127,14 @@ const cardsClass = css`
   box-sizing: border-box;
   scrollbar-width: none;
 `;
+
+const messageClass = css`
+  position: relative;
+  z-index: 1;
+  padding: 3rem 2rem;
+  text-align: center;
+  color: var(--grey-100);
+`;
 </script>
 
 <template>
@@ -180,7 +157,8 @@ const cardsClass = css`
         @submit="submit"
       />
     </div>
-    <section :class="cardsClass" @mouseleave="hoveredCardId = null">
+    <p v-if="mountainsMessage" :class="messageClass">{{ mountainsMessage }}</p>
+    <section v-else :class="cardsClass" @mouseleave="hoveredCardId = null">
       <MountainCard
         v-for="mountain in mountains"
         :key="mountain.mountainId"

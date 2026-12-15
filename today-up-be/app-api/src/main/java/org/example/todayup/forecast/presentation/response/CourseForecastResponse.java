@@ -8,11 +8,9 @@ import org.example.todayup.ai.PackingRecommendationResponse;
 public record CourseForecastResponse(
         ForecastCardResponse startCard,
         ForecastCardResponse arrivalCard,
-        ForecastCardResponse adjustedArrivalCard,
         ForecastCardResponse descentCard,
         int courseAltitude,
         String recommendComment,
-        String adjustedRecommendComment,
         Long mountainId,
         String mountainName,
         Long courseId,
@@ -24,7 +22,6 @@ public record CourseForecastResponse(
         LocalDateTime descentDateTime,
         LocalTime sunrise,
         LocalTime sunset,
-        boolean altitudeCorrectionApplied,
         List<ForecastResponse> hourlyForecasts,
         PackingRecommendationResponse aiPackingRecommendation
 ) {

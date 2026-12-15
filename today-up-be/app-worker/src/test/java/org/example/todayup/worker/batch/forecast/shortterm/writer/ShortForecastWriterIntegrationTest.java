@@ -2,11 +2,13 @@ package org.example.todayup.worker.batch.forecast.shortterm.writer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.forecast.domain.Sky;
 import org.example.todayup.forecast.domain.WindDirection;
+import org.example.todayup.worker.batch.forecast.shortterm.dto.DailyTemperatureRow;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ForecastGrid;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ShortForecastBatchItem;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ShortForecastRow;
@@ -55,6 +57,16 @@ class ShortForecastWriterIntegrationTest {
                     grid_id INT
                 )
                 """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS daily_temperature (
+                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    date DATE NOT NULL,
+                    highest_temperature DOUBLE,
+                    lowest_temperature DOUBLE,
+                    grid_id INT
+                )
+                """);
+        jdbcTemplate.update("DELETE FROM daily_temperature");
         jdbcTemplate.update("DELETE FROM forecast");
         jdbcTemplate.update("DELETE FROM grid");
     }
@@ -88,6 +100,29 @@ class ShortForecastWriterIntegrationTest {
 
         assertThat(count).isEqualTo(1);
         assertThat(temperature).isEqualTo(24.0);
+    }
+
+    @Test
+    void writeKeepsEarlierDailyTemperatureWhenLaterForecastOmitsIt() {
+        jdbcTemplate.update("INSERT INTO grid (x, y) VALUES (?, ?)", 61, 128);
+        Integer gridId = jdbcTemplate.queryForObject("SELECT id FROM grid WHERE x = 61 AND y = 128", Integer.class);
+        ShortForecastWriter writer = new ShortForecastWriter(namedParameterJdbcTemplate);
+
+        writer.write(Chunk.of(dailyTemperatureItem(gridId, 7.0, -3.0)));
+        writer.write(Chunk.of(dailyTemperatureItem(gridId, 8.0, null)));
+
+        assertThat(jdbcTemplate.queryForMap(
+                "SELECT highest_temperature AS highest, lowest_temperature AS lowest FROM daily_temperature WHERE grid_id = ?",
+                gridId
+        )).containsEntry("highest", 8.0).containsEntry("lowest", -3.0);
+    }
+
+    private ShortForecastBatchItem dailyTemperatureItem(int gridId, Double highest, Double lowest) {
+        return new ShortForecastBatchItem(
+                new ForecastGrid(gridId, 61, 128),
+                List.of(),
+                List.of(new DailyTemperatureRow(gridId, LocalDate.of(2026, 12, 15), highest, lowest))
+        );
     }
 
     private ShortForecastRow row(int gridId) {

@@ -32,7 +32,8 @@ public class SunTimeEntity {
     @Column(nullable = false)
     private LocalTime sunrise;
 
-    @Column(nullable = false)
+    // 기상청이 준 일몰 값을 믿을 수 없는 날은 비워 둔다.
+    @Column
     private LocalTime sunset;
 
     @Column(nullable = false)

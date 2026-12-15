@@ -21,6 +21,4 @@ public interface ForecastJpaRepository extends JpaRepository<ForecastEntity, Lon
     );
 
     Optional<ForecastEntity> findFirstByGridEntityIdAndTypeOrderByDateTimeDesc(Integer gridId, ForecastType type);
-
-    void deleteAllByTypeAndDateTimeBetween(ForecastType type, LocalDateTime startDateTime, LocalDateTime endDateTime);
 }

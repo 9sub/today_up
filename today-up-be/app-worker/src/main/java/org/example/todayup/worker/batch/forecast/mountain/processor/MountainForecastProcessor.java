@@ -33,6 +33,7 @@ import org.springframework.web.client.RestClientException;
 public class MountainForecastProcessor implements ItemProcessor<MountainForecastTarget, MountainForecastBatchItem> {
 
     private static final Logger log = LoggerFactory.getLogger(MountainForecastProcessor.class);
+    private static final int MAX_ATTEMPTS = 3;
     private static final DateTimeFormatter SUN_TIME_FORMATTER = DateTimeFormatter.ofPattern("H:mm");
 
     private final MountainForecastApiCaller mountainForecastApiCaller;
@@ -65,17 +66,8 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
                 apiTime.baseTime()
         );
 
-        List<MountainForecastItem> items;
-        try {
-            items = mountainForecastApiCaller.call(request);
-        } catch (RestClientException | IllegalArgumentException exception) {
-            log.warn(
-                    "Skip KMA mountain forecast because request failed. mountainId={}, baseDate={}, baseTime={}, reason={}",
-                    target.mountainId(),
-                    apiTime.baseDate(),
-                    apiTime.baseTime(),
-                    exception.getMessage()
-            );
+        List<MountainForecastItem> items = callWithRetry(target, request);
+        if (items.isEmpty()) {
             return MountainForecastBatchItem.empty(target);
         }
 
@@ -90,6 +82,24 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
                 sunTimes.size()
         );
         return new MountainForecastBatchItem(target, forecasts, sunTimes);
+    }
+
+    // 산악예보 API는 응답 없이 끊기는 경우가 잦아 몇 번 더 요청한다.
+    private List<MountainForecastItem> callWithRetry(MountainForecastTarget target, MountainForecastApiRequest request) {
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                List<MountainForecastItem> items = mountainForecastApiCaller.call(request);
+                if (items != null && !items.isEmpty()) {
+                    return items;
+                }
+                log.warn("KMA mountain forecast returned no items. mountainId={}, attempt={}/{}",
+                        target.mountainId(), attempt, MAX_ATTEMPTS);
+            } catch (RestClientException | IllegalArgumentException exception) {
+                log.warn("KMA mountain forecast request failed. mountainId={}, attempt={}/{}, reason={}",
+                        target.mountainId(), attempt, MAX_ATTEMPTS, exception.getMessage());
+            }
+        }
+        return List.of();
     }
 
     private List<MountainForecastRow> mapToForecastRows(int gridId, List<MountainForecastItem> items) {
@@ -149,11 +159,27 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
                 .filter(item -> "SRE".equals(item.category()) || "SSE".equals(item.category()))
                 .collect(Collectors.groupingBy(MountainForecastItem::forecastDate));
 
-        return groupedByDate.entrySet().stream()
+        List<SunTimeRow> sunTimes = groupedByDate.entrySet().stream()
                 .map(entry -> mapSunTime(mountainId, entry.getKey(), entry.getValue()))
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(SunTimeRow::date))
                 .toList();
+        if (!hasCopiedSunsetMinutes(sunTimes)) {
+            return sunTimes;
+        }
+
+        log.warn("Drop KMA sunset because its minutes are copied from sunrise. mountainId={}", mountainId);
+        return sunTimes.stream()
+                .map(SunTimeRow::withoutSunset)
+                .toList();
+    }
+
+    // 기상청 응답의 일몰은 "분"이 일출의 "분"과 같은 채로 와서 실제보다 늦다(예: 07:40 / 17:40).
+    // 여러 날이 모두 그러면 잘못된 값으로 보고 쓰지 않는다. 기상청이 고치면 자동으로 다시 쓰인다.
+    private boolean hasCopiedSunsetMinutes(List<SunTimeRow> sunTimes) {
+        return sunTimes.size() > 1 && sunTimes.stream()
+                .allMatch(sunTime -> sunTime.sunset() != null
+                        && sunTime.sunrise().getMinute() == sunTime.sunset().getMinute());
     }
 
     private SunTimeRow mapSunTime(
@@ -164,7 +190,7 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
         Map<String, String> values = toCategoryValueMap(items);
         LocalTime sunrise = parseSunTime(values.get("SRE"));
         LocalTime sunset = parseSunTime(values.get("SSE"));
-        if (sunrise == null || sunset == null) {
+        if (sunrise == null) {
             return null;
         }
         return new SunTimeRow(mountainId, date, sunrise, sunset);

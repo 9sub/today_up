@@ -80,6 +80,18 @@ public class ForecastValueMapper {
         }
     }
 
+    public Double parseDoubleOrNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        try {
+            return Double.valueOf(value.trim());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
     private String normalize(String value) {
         if (value == null) {
             return "";

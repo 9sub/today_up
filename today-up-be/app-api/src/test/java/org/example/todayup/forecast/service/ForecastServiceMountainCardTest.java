@@ -8,8 +8,11 @@ import org.example.todayup.forecast.domain.ForecastType;
 import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.forecast.domain.Sky;
 import org.example.todayup.forecast.domain.WindDirection;
+import org.example.todayup.forecast.entity.DailyTemperatureEntity;
 import org.example.todayup.forecast.entity.ForecastEntity;
+import org.example.todayup.forecast.presentation.response.CourseForecastResponse;
 import org.example.todayup.forecast.presentation.response.MountainCardResponse;
+import org.example.todayup.forecast.repository.DailyTemperatureJpaRepository;
 import org.example.todayup.forecast.repository.ForecastJpaRepository;
 import org.example.todayup.grid.entity.GridEntity;
 import org.example.todayup.grid.repository.GridJpaRepository;
@@ -38,6 +41,9 @@ class ForecastServiceMountainCardTest {
     private ForecastJpaRepository forecastJpaRepository;
 
     @Autowired
+    private DailyTemperatureJpaRepository dailyTemperatureJpaRepository;
+
+    @Autowired
     private GridJpaRepository gridJpaRepository;
 
     @Autowired
@@ -60,7 +66,7 @@ class ForecastServiceMountainCardTest {
 
         MountainCardResponse card = findTestMountainCard();
 
-        assertThat(card.weatherMetric().surfaceTemperature()).isEqualTo(3.0);
+        assertThat(card.weatherMetric().temperature()).isEqualTo(3.0);
     }
 
     @Test
@@ -72,7 +78,56 @@ class ForecastServiceMountainCardTest {
 
         MountainCardResponse card = findTestMountainCard();
 
-        assertThat(card.weatherMetric().surfaceTemperature()).isEqualTo(2.0);
+        assertThat(card.weatherMetric().temperature()).isEqualTo(2.0);
+    }
+
+    @Test
+    void mountainCardShowsForecastValuesWithoutAltitudeFormula() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(grid, nextHour, 5.0);
+
+        MountainCardResponse card = findTestMountainCard();
+
+        assertThat(card.weatherMetric().dateTime()).isEqualTo(nextHour);
+        assertThat(card.weatherMetric().temperature()).isEqualTo(5.0);
+        assertThat(card.weatherMetric().windSpeed()).isEqualTo(1.0);
+    }
+
+    @Test
+    void courseForecastLeavesMissingValuesEmpty() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(grid, nextHour, 5.0);
+        saveForecast(grid, nextHour.plusHours(1), 5.0);
+        dailyTemperatureJpaRepository.save(DailyTemperatureEntity.builder()
+                .gridEntity(grid)
+                .date(nextHour.toLocalDate())
+                .highestTemperature(7.0)
+                .build());
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), nextHour);
+
+        assertThat(response.arrivalCard().temperature()).isEqualTo(5.0);
+        assertThat(response.startCard().highestTemperature()).isEqualTo(7.0);
+        assertThat(response.startCard().lowestTemperature()).isNull();
+        assertThat(response.sunrise()).isNull();
+        assertThat(response.sunset()).isNull();
+    }
+
+    @Test
+    void courseForecastDoesNotBorrowForecastFromFarAwayTime() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(grid, nextHour, 5.0);
+
+        assertThat(forecastService.getCourseForecast(findTestCourseId(), nextHour.minusHours(3)).startCard()).isNotNull();
+        assertThat(forecastService.getCourseForecast(findTestCourseId(), nextHour.minusHours(6)).startCard()).isNull();
+        assertThat(forecastService.getCourseForecast(findTestCourseId(), nextHour.plusHours(1)).startCard()).isNull();
+    }
+
+    private Long findTestCourseId() {
+        return forecastService.getCourseOptions(findTestMountainCard().mountainId()).getFirst().courseId();
     }
 
     private MountainCardResponse findTestMountainCard() {
@@ -110,14 +165,14 @@ class ForecastServiceMountainCardTest {
                 .type(ForecastType.SHORT)
                 .dateTime(dateTime)
                 .temperature(temperature)
-                .precipitation("0.0mm")
+                .precipitation("강수없음")
                 .precipitationProbability(10.0)
                 .precipitationType(PrecipitationType.NONE)
                 .sky(Sky.SUNNY)
                 .humidity(50.0)
                 .windDir(WindDirection.SW)
                 .windSpeed(1.0)
-                .snowAccumulation("0.0cm")
+                .snowAccumulation("적설없음")
                 .build());
     }
 }

@@ -1,5 +1,6 @@
 package org.example.todayup.worker.batch.forecast.mountain.writer;
 
+import java.sql.Types;
 import java.util.Collection;
 import java.util.List;
 import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastBatchItem;
@@ -178,6 +179,6 @@ public class MountainForecastWriter implements ItemWriter<MountainForecastBatchI
                 .addValue("mountainId", sunTime.mountainId())
                 .addValue("date", sunTime.date())
                 .addValue("sunrise", sunTime.sunrise())
-                .addValue("sunset", sunTime.sunset());
+                .addValue("sunset", sunTime.sunset(), Types.TIME);
     }
 }

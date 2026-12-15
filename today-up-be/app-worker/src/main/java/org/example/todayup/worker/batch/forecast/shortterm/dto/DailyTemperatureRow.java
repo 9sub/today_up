@@ -5,7 +5,7 @@ import java.time.LocalDate;
 public record DailyTemperatureRow(
         int gridId,
         LocalDate date,
-        double highestTemperature,
-        double lowestTemperature
+        Double highestTemperature,
+        Double lowestTemperature
 ) {
 }

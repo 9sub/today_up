@@ -10,7 +10,6 @@ public record PackingRecommendationRequest(
         double totalDistance,
         double totalDuration,
         LocalDateTime startDateTime,
-        boolean altitudeCorrectionApplied,
         PackingForecastSnapshot start,
         PackingForecastSnapshot arrival,
         PackingForecastSnapshot descent
