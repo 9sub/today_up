@@ -165,8 +165,14 @@ Docker Compose 실행만 할 경우 Java, Node.js, pnpm은 로컬에 직접 설�
 루트 디렉터리에서 전체 스택을 실행합니다.
 
 ```bash
-docker compose up -d --build
+docker compose up --build --watch
 ```
+
+실행해 둔 채로 코드를 저장하면 바뀐 부분의 이미지만 다시 빌드되고 컨테이너가 교체됩니다. 화면은 약 10초, 서버는 약 20~30초 걸리고, 화면은 브라우저를 새로고침해야 보입니다. 로그에 `Watch enabled`가 나온 뒤부터 감시합니다. `Ctrl+C`를 누르면 컨테이너도 함께 멈춥니다.
+
+이미 뒤에서 실행 중인 컨테이너에는 `docker compose watch`로 감시만 붙일 수 있습니다. 코드를 고치지 않고 띄워만 둘 때는 `docker compose up -d --build`를 씁니다.
+
+초기 데이터 SQL, `.env`, `docker-compose.yml`을 바꿨을 때는 명령을 다시 실행해야 합니다.
 
 처음 실행하면 다음 순서로 초기화됩니다.
 

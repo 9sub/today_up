@@ -58,6 +58,26 @@ services:
     image: today-up-api:dev
     container_name: today-up-api
     restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./today-up-be/app-common/src/main
+        - action: rebuild
+          path: ./today-up-be/app-domain/src/main
+        - action: rebuild
+          path: ./today-up-be/app-api/src/main
+        - action: rebuild
+          path: ./today-up-be/app-common/build.gradle
+        - action: rebuild
+          path: ./today-up-be/app-domain/build.gradle
+        - action: rebuild
+          path: ./today-up-be/app-api/build.gradle
+        - action: rebuild
+          path: ./today-up-be/build.gradle
+        - action: rebuild
+          path: ./today-up-be/settings.gradle
+        - action: rebuild
+          path: ./today-up-be/Dockerfile
     depends_on:
       mysql:
         condition: service_healthy
@@ -94,6 +114,26 @@ services:
     image: today-up-worker:dev
     container_name: today-up-worker
     restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./today-up-be/app-common/src/main
+        - action: rebuild
+          path: ./today-up-be/app-domain/src/main
+        - action: rebuild
+          path: ./today-up-be/app-worker/src/main
+        - action: rebuild
+          path: ./today-up-be/app-common/build.gradle
+        - action: rebuild
+          path: ./today-up-be/app-domain/build.gradle
+        - action: rebuild
+          path: ./today-up-be/app-worker/build.gradle
+        - action: rebuild
+          path: ./today-up-be/build.gradle
+        - action: rebuild
+          path: ./today-up-be/settings.gradle
+        - action: rebuild
+          path: ./today-up-be/Dockerfile
     depends_on:
       mysql:
         condition: service_healthy
@@ -137,7 +177,27 @@ services:
     image: today-up-frontend:dev
     container_name: today-up-frontend
     restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild
+          path: ./today-up-fe/src
+        - action: rebuild
+          path: ./today-up-fe/public
+        - action: rebuild
+          path: ./today-up-fe/index.html
+        - action: rebuild
+          path: ./today-up-fe/package.json
+        - action: rebuild
+          path: ./today-up-fe/pnpm-lock.yaml
+        - action: rebuild
+          path: ./today-up-fe/vite.config.ts
+        - action: rebuild
+          path: ./today-up-fe/nginx.conf
+        - action: rebuild
+          path: ./today-up-fe/Dockerfile
     depends_on:
+      api:
+        condition: service_started
       init-data:
         condition: service_completed_successfully
     ports:
@@ -147,11 +207,11 @@ services:
     image: mysql:8.4
     container_name: today-up-init-data
     restart: "no"
+    # 표가 만들어질 때까지는 아래 명령이 직접 기다린다. api에 의존한다고 적으면 api를 다시 빌드할 때마다
+    # 초기 데이터가 또 들어가므로 적지 않는다.
     depends_on:
       mysql:
         condition: service_healthy
-      api:
-        condition: service_started
     working_dir: /workspace
     environment:
       MYSQL_PWD: todayup_pw
