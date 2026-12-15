@@ -68,7 +68,7 @@ public class ForecastEntity {
     private ForecastType type;
 
     @Column(name = "precipitation_probability")
-    private double precipitationProbability;
+    private Double precipitationProbability;
 
     @Column(name = "snow_accumulation", nullable = false)
     private String snowAccumulation;

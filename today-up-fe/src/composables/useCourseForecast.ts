@@ -8,8 +8,10 @@ export interface ForecastCardData {
   apparentTemperature: number;
   temperatureDescription: string;
   precipitation: string;
+  precipitationProbability?: number | null;
   probabilityDescription: string;
   precipitationType: string;
+  precipitationTypeDescription?: string;
   sky: string;
   skyDescription: string;
   windSpeed: number;
@@ -52,7 +54,7 @@ export interface CourseForecast {
     dateTime: string;
     temperature: number;
     precipitation: string;
-    precipitationProbability: number;
+    precipitationProbability: number | null;
     precipitationType: string;
     sky: string;
     humidity: number;

@@ -6,10 +6,12 @@ export interface MountainData {
     weatherMetric: {
         dateTime: string;
         precipitationType: string;
+        precipitationTypeDescription?: string;
         sky: string;
         temperature: number;
         windSpeed: number;
         precipitation: string;
+        precipitationProbability?: number | null;
         humidity: number;
     } | null;
     safetyAlert?: {

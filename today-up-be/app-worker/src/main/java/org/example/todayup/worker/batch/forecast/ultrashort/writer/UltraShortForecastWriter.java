@@ -33,6 +33,7 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
               AND date_time = :dateTime
             """;
 
+    // 초단기예보에는 강수확률이 없다. 0으로 채우면 비가 안 온다는 뜻이 되므로 비워 둔다.
     private static final String INSERT_ULTRA_SHORT_AS_SHORT_FORECAST_IF_MISSING = """
             INSERT INTO forecast (
                 temperature,
@@ -58,7 +59,7 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
                 :windSpeed,
                 :dateTime,
                 'SHORT',
-                0,
+                NULL,
                 '적설없음',
                 :gridId
             WHERE NOT EXISTS (
