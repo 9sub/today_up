@@ -10,7 +10,9 @@ COPY app-domain ./app-domain
 COPY app-api ./app-api
 COPY app-worker ./app-worker
 
-RUN chmod +x gradlew \
+# 내려받은 라이브러리를 빌드끼리 나눠 써서 다시 빌드할 때 새로 받지 않는다.
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
+    chmod +x gradlew \
     && ./gradlew :${MODULE}:bootJar -x test --no-daemon \
     && cp /workspace/app-${MODULE}/build/libs/*.jar /workspace/app.jar
 
