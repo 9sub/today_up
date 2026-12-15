@@ -144,6 +144,20 @@ def collect_mountain_images(source: Path):
     return result
 
 
+def strip_function_definitions(text: str) -> str:
+    """Drop ensure_grid_id definitions embedded in source course files.
+
+    00_grid_function.sql is the only definition. A second copy in a course file
+    replaces it for every statement that follows, so the two can drift apart.
+    """
+    return re.sub(
+        r"^DELIMITER[ \t]+\$\$[ \t]*\r?\n.*?^DELIMITER[ \t]+;[ \t]*\r?\n?",
+        "-- ensure_grid_id is defined in 00_grid_function.sql.\n",
+        text,
+        flags=re.S | re.M,
+    )
+
+
 def filter_missing_image_courses(text: str, skipped_image_ids: set[int]) -> str:
     if not skipped_image_ids:
         return text
@@ -262,8 +276,10 @@ BEGIN
     SET xx = ra_val * SIN(theta) + xo_offset;
     SET yy = ro_val - ra_val * COS(theta) + yo_offset;
 
-    SET gx = CAST(xx + 0.5 AS SIGNED);
-    SET gy = CAST(yy + 0.5 AS SIGNED);
+    -- KMA grid number = FLOOR(value + 1.5). CAST(... AS SIGNED) rounds instead of truncating,
+    -- so CAST(value + 0.5 AS SIGNED) lands on the neighbouring cell for half of all points.
+    SET gx = FLOOR(xx + 1.5);
+    SET gy = FLOOR(yy + 1.5);
 
     SELECT MIN(id) INTO gid
     FROM grid
@@ -334,6 +350,7 @@ WHERE code = {meta["code"]};
     for path in course_files:
         text = nfc(path.read_text())
         text = re.sub(r"```sql|```", "", text)
+        text = strip_function_definitions(text)
         text = filter_missing_image_courses(text, skipped_image_ids)
         course_sql.append(f"-- Source: {path.name}")
         course_sql.append(text.strip())
