@@ -8,15 +8,6 @@ DELETE FROM forecast
 WHERE type = 'SHORT'
   AND snow_accumulation = '0.0cm';
 
--- 가짜 일출·일몰은 05:18 / 19:47에서 하루에 1분씩 움직이는 값이다.
-DELETE FROM sun_time
-WHERE (sunrise, sunset) IN (
-    ('05:18:00', '19:47:00'),
-    ('05:19:00', '19:46:00'),
-    ('05:20:00', '19:45:00'),
-    ('05:21:00', '19:44:00')
-);
-
 -- 가짜 최저·최고 기온은 15 / 27에서 하루에 1도씩 오르는 값이다.
 DELETE FROM daily_temperature
 WHERE (lowest_temperature, highest_temperature) IN ((15, 27), (16, 28), (17, 29), (18, 30));
@@ -27,3 +18,6 @@ UPDATE daily_temperature SET lowest_temperature = NULL WHERE lowest_temperature 
 UPDATE daily_temperature SET highest_temperature = NULL WHERE highest_temperature = 0;
 
 COMMIT;
+
+-- 일출·일몰은 날짜와 산의 위치로 계산하므로 이 표는 더 이상 쓰지 않는다.
+DROP TABLE IF EXISTS sun_time;

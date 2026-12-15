@@ -37,6 +37,11 @@ public class MountainEntity {
 
     private int altitude;
 
+    // 정상의 위치. 일출·일몰을 계산할 때 쓴다.
+    private Double latitude;
+
+    private Double longitude;
+
     @Column(nullable = false, length = 1000)
     private String description;
 

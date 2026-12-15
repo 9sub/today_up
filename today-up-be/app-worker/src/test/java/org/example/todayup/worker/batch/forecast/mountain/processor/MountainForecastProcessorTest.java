@@ -11,7 +11,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastTarget;
-import org.example.todayup.worker.batch.forecast.mountain.dto.SunTimeRow;
 import org.example.todayup.worker.batch.forecast.ultrashort.mapper.ForecastValueMapper;
 import org.example.todayup.worker.kma.config.KmaApiProperties;
 import org.example.todayup.worker.kma.mountain.MountainForecastApiCaller;
@@ -21,8 +20,7 @@ import org.springframework.web.client.ResourceAccessException;
 
 class MountainForecastProcessorTest {
 
-    private static final LocalDate FIRST_DAY = LocalDate.of(2026, 12, 15);
-    private static final LocalDate SECOND_DAY = FIRST_DAY.plusDays(1);
+    private static final LocalDate FORECAST_DATE = LocalDate.of(2026, 12, 15);
     private static final MountainForecastTarget TARGET = new MountainForecastTarget(6L, 40, 1);
 
     private final MountainForecastApiCaller apiCaller = mock(MountainForecastApiCaller.class);
@@ -33,29 +31,14 @@ class MountainForecastProcessorTest {
     );
 
     @Test
-    void dropsSunsetWhenItsMinutesAreCopiedFromSunriseEveryDay() {
+    void ignoresSunriseAndSunset() {
         when(apiCaller.call(any())).thenReturn(List.of(
-                item("SRE", FIRST_DAY, " 07:40"), item("SSE", FIRST_DAY, " 17:40"),
-                item("SRE", SECOND_DAY, " 07:41"), item("SSE", SECOND_DAY, " 17:41")
+                item("TMP", "-3"), item("SRE", " 07:40"), item("SSE", " 17:40")
         ));
 
-        assertThat(processor.process(TARGET).sunTimes()).containsExactly(
-                new SunTimeRow(6L, FIRST_DAY, LocalTime.of(7, 40), null),
-                new SunTimeRow(6L, SECOND_DAY, LocalTime.of(7, 41), null)
-        );
-    }
-
-    @Test
-    void keepsSunsetWhenItIsCorrect() {
-        when(apiCaller.call(any())).thenReturn(List.of(
-                item("SRE", FIRST_DAY, " 07:40"), item("SSE", FIRST_DAY, " 17:15"),
-                item("SRE", SECOND_DAY, " 07:41"), item("SSE", SECOND_DAY, " 17:15")
-        ));
-
-        assertThat(processor.process(TARGET).sunTimes()).containsExactly(
-                new SunTimeRow(6L, FIRST_DAY, LocalTime.of(7, 40), LocalTime.of(17, 15)),
-                new SunTimeRow(6L, SECOND_DAY, LocalTime.of(7, 41), LocalTime.of(17, 15))
-        );
+        assertThat(processor.process(TARGET).forecasts())
+                .singleElement()
+                .satisfies(forecast -> assertThat(forecast.temperature()).isEqualTo(-3.0));
     }
 
     @Test
@@ -63,15 +46,15 @@ class MountainForecastProcessorTest {
         when(apiCaller.call(any()))
                 .thenThrow(new ResourceAccessException("timeout"))
                 .thenReturn(List.of())
-                .thenReturn(List.of(item("SRE", FIRST_DAY, " 07:40"), item("SSE", FIRST_DAY, " 17:15")));
+                .thenReturn(List.of(item("TMP", "-3")));
 
-        assertThat(processor.process(TARGET).sunTimes()).hasSize(1);
+        assertThat(processor.process(TARGET).forecasts()).hasSize(1);
         verify(apiCaller, times(3)).call(any());
     }
 
-    private MountainForecastItem item(String category, LocalDate date, String value) {
+    private MountainForecastItem item(String category, String value) {
         return new MountainForecastItem(
-                "20261215", "1100", category, date, LocalTime.MIDNIGHT, value, 60, 128, "37.65", "126.97", "835", "북한산(정상)"
+                "20261215", "1100", category, FORECAST_DATE, LocalTime.MIDNIGHT, value, 60, 128, "37.65", "126.97", "835", "북한산(정상)"
         );
     }
 }

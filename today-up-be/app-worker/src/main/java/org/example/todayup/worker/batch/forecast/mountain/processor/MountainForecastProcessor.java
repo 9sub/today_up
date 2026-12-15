@@ -1,10 +1,6 @@
 package org.example.todayup.worker.batch.forecast.mountain.processor;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +9,6 @@ import java.util.stream.Collectors;
 import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastBatchItem;
 import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastRow;
 import org.example.todayup.worker.batch.forecast.mountain.dto.MountainForecastTarget;
-import org.example.todayup.worker.batch.forecast.mountain.dto.SunTimeRow;
 import org.example.todayup.worker.batch.forecast.support.ForecastApiTime;
 import org.example.todayup.worker.batch.forecast.support.ForecastApiTimeUtil;
 import org.example.todayup.worker.batch.forecast.ultrashort.mapper.ForecastValueMapper;
@@ -34,7 +29,6 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
 
     private static final Logger log = LoggerFactory.getLogger(MountainForecastProcessor.class);
     private static final int MAX_ATTEMPTS = 3;
-    private static final DateTimeFormatter SUN_TIME_FORMATTER = DateTimeFormatter.ofPattern("H:mm");
 
     private final MountainForecastApiCaller mountainForecastApiCaller;
     private final KmaApiProperties kmaApiProperties;
@@ -72,16 +66,14 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
         }
 
         List<MountainForecastRow> forecasts = mapToForecastRows(target.gridId(), items);
-        List<SunTimeRow> sunTimes = mapToSunTimes(target.mountainId(), items);
         log.info(
-                "KMA mountain forecast processed. mountainId={}, baseDate={}, baseTime={}, forecastCount={}, sunTimeCount={}",
+                "KMA mountain forecast processed. mountainId={}, baseDate={}, baseTime={}, forecastCount={}",
                 target.mountainId(),
                 apiTime.baseDate(),
                 apiTime.baseTime(),
-                forecasts.size(),
-                sunTimes.size()
+                forecasts.size()
         );
-        return new MountainForecastBatchItem(target, forecasts, sunTimes);
+        return new MountainForecastBatchItem(target, forecasts);
     }
 
     // 산악예보 API는 응답 없이 끊기는 경우가 잦아 몇 번 더 요청한다.
@@ -102,6 +94,7 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
         return List.of();
     }
 
+    // 일출(SRE)과 일몰(SSE)도 함께 오지만 일몰이 틀려서 쓰지 않는다. 화면의 일출·일몰은 SunTime이 계산한다.
     private List<MountainForecastRow> mapToForecastRows(int gridId, List<MountainForecastItem> items) {
         if (items == null || items.isEmpty()) {
             return List.of();
@@ -149,53 +142,6 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
         );
     }
 
-    private List<SunTimeRow> mapToSunTimes(long mountainId, List<MountainForecastItem> items) {
-        if (items == null || items.isEmpty()) {
-            return List.of();
-        }
-
-        Map<LocalDate, List<MountainForecastItem>> groupedByDate = items.stream()
-                .filter(item -> item.forecastDate() != null)
-                .filter(item -> "SRE".equals(item.category()) || "SSE".equals(item.category()))
-                .collect(Collectors.groupingBy(MountainForecastItem::forecastDate));
-
-        List<SunTimeRow> sunTimes = groupedByDate.entrySet().stream()
-                .map(entry -> mapSunTime(mountainId, entry.getKey(), entry.getValue()))
-                .filter(Objects::nonNull)
-                .sorted(Comparator.comparing(SunTimeRow::date))
-                .toList();
-        if (!hasCopiedSunsetMinutes(sunTimes)) {
-            return sunTimes;
-        }
-
-        log.warn("Drop KMA sunset because its minutes are copied from sunrise. mountainId={}", mountainId);
-        return sunTimes.stream()
-                .map(SunTimeRow::withoutSunset)
-                .toList();
-    }
-
-    // 기상청 응답의 일몰은 "분"이 일출의 "분"과 같은 채로 와서 실제보다 늦다(예: 07:40 / 17:40).
-    // 여러 날이 모두 그러면 잘못된 값으로 보고 쓰지 않는다. 기상청이 고치면 자동으로 다시 쓰인다.
-    private boolean hasCopiedSunsetMinutes(List<SunTimeRow> sunTimes) {
-        return sunTimes.size() > 1 && sunTimes.stream()
-                .allMatch(sunTime -> sunTime.sunset() != null
-                        && sunTime.sunrise().getMinute() == sunTime.sunset().getMinute());
-    }
-
-    private SunTimeRow mapSunTime(
-            long mountainId,
-            LocalDate date,
-            List<MountainForecastItem> items
-    ) {
-        Map<String, String> values = toCategoryValueMap(items);
-        LocalTime sunrise = parseSunTime(values.get("SRE"));
-        LocalTime sunset = parseSunTime(values.get("SSE"));
-        if (sunrise == null) {
-            return null;
-        }
-        return new SunTimeRow(mountainId, date, sunrise, sunset);
-    }
-
     private Map<String, String> toCategoryValueMap(List<MountainForecastItem> items) {
         return items.stream()
                 .collect(Collectors.toMap(
@@ -203,17 +149,6 @@ public class MountainForecastProcessor implements ItemProcessor<MountainForecast
                         item -> item.forecastValue() == null ? "" : item.forecastValue().trim(),
                         (first, second) -> first
                 ));
-    }
-
-    private LocalTime parseSunTime(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return LocalTime.parse(value.trim(), SUN_TIME_FORMATTER);
-        } catch (DateTimeParseException exception) {
-            return null;
-        }
     }
 
     private String normalizeEmptyAmount(String value, String emptyText) {
