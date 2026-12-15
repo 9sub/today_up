@@ -1,14 +1,16 @@
 package org.example.todayup.forecast.presentation.response;
 
+import java.time.LocalDateTime;
 import org.example.todayup.forecast.domain.PrecipitationType;
 import org.example.todayup.forecast.domain.Sky;
 
 public record WeatherMetricResponse(
+        LocalDateTime dateTime,
         PrecipitationType precipitationType,
         Sky sky,
-        double surfaceTemperature,
-        double topTemperature,
-        double surfaceWindSpeed,
-        double topWindSpeed
+        double temperature,
+        double windSpeed,
+        String precipitation,
+        double humidity
 ) {
 }

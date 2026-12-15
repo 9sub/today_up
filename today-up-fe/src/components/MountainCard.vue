@@ -5,6 +5,15 @@ import type { MountainData } from '../types/mountainTypes';
 
 const props = defineProps<MountainData & { isDimmed?: boolean; isHovered?: boolean }>();
 
+const NO_DATA = '정보 없음';
+const skyLabels: Record<string, string> = { SUNNY: '맑음', CLOUDY: '구름 많음', OVERCAST: '흐림' };
+const forecastLabel = computed(() => {
+  const metric = props.weatherMetric;
+  if (!metric) return `날씨 ${NO_DATA}`;
+  const date = new Date(metric.dateTime);
+  return `${skyLabels[metric.sky] ?? metric.sky} · ${date.getMonth() + 1}월 ${date.getDate()}일 ${date.getHours()}시 예보`;
+});
+
 const cardClass = computed(() => css`
   flex: 0 0 22rem;
   height: 30rem;
@@ -137,33 +146,32 @@ const alertClass = computed(() => css`
           <h3>{{ props.mountainName }}</h3>
           <p>{{ props.mountainDescription }}</p>
           <p>
-            정상 {{ props.weatherMetric?.topTemperature }}° · 산 아래
-            {{ props.weatherMetric?.surfaceTemperature }}°
+            {{ props.weatherMetric ? `기온 ${props.weatherMetric.temperature}° · 바람 ${props.weatherMetric.windSpeed}m/s` : `날씨 ${NO_DATA}` }}
           </p>
         </div>
       </div>
       <div :class="backClass">
         <div :class="backHeaderClass">
           <h3>{{ props.mountainName }}</h3>
-          <p>{{ props.weatherMetric?.sky ?? '날씨' }} · 오늘 산행 요약</p>
+          <p>{{ forecastLabel }}</p>
         </div>
 
         <div :class="weatherGridClass">
           <div :class="metricClass">
-            <span>정상 기온</span>
-            <strong>{{ props.weatherMetric?.topTemperature ?? '-' }}°</strong>
+            <span>기온</span>
+            <strong>{{ props.weatherMetric ? `${props.weatherMetric.temperature}°` : NO_DATA }}</strong>
           </div>
           <div :class="metricClass">
-            <span>산 아래 기온</span>
-            <strong>{{ props.weatherMetric?.surfaceTemperature ?? '-' }}°</strong>
+            <span>바람</span>
+            <strong>{{ props.weatherMetric ? `${props.weatherMetric.windSpeed}m/s` : NO_DATA }}</strong>
           </div>
           <div :class="metricClass">
-            <span>정상 풍속</span>
-            <strong>{{ props.weatherMetric?.topWindSpeed ?? '-' }}m/s</strong>
+            <span>강수</span>
+            <strong>{{ props.weatherMetric ? props.weatherMetric.precipitation : NO_DATA }}</strong>
           </div>
           <div :class="metricClass">
-            <span>산 아래 풍속</span>
-            <strong>{{ props.weatherMetric?.surfaceWindSpeed ?? '-' }}m/s</strong>
+            <span>습도</span>
+            <strong>{{ props.weatherMetric ? `${props.weatherMetric.humidity}%` : NO_DATA }}</strong>
           </div>
         </div>
 

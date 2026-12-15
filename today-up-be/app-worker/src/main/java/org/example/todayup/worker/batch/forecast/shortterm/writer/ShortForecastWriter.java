@@ -1,5 +1,6 @@
 package org.example.todayup.worker.batch.forecast.shortterm.writer;
 
+import java.sql.Types;
 import java.util.Collection;
 import java.util.List;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.DailyTemperatureRow;
@@ -57,10 +58,13 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
             )
             """;
 
-    private static final String DELETE_EXISTING_DAILY_TEMPERATURE = """
-            DELETE FROM daily_temperature
-            WHERE grid_id IN (:gridIds)
-              AND date IN (:dates)
+    // 발표 시각에 따라 당일 최저나 최고 기온이 빠져서 온다. 빠진 값은 앞서 받은 값을 그대로 둔다.
+    private static final String UPDATE_DAILY_TEMPERATURE = """
+            UPDATE daily_temperature
+            SET highest_temperature = COALESCE(:highestTemperature, highest_temperature),
+                lowest_temperature = COALESCE(:lowestTemperature, lowest_temperature)
+            WHERE grid_id = :gridId
+              AND date = :date
             """;
 
     private static final String INSERT_DAILY_TEMPERATURE = """
@@ -69,11 +73,12 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
                 highest_temperature,
                 lowest_temperature,
                 grid_id
-            ) VALUES (
-                :date,
-                :highestTemperature,
-                :lowestTemperature,
-                :gridId
+            )
+            SELECT :date, :highestTemperature, :lowestTemperature, :gridId
+            WHERE NOT EXISTS (
+                SELECT 1 FROM daily_temperature
+                WHERE grid_id = :gridId
+                  AND date = :date
             )
             """;
 
@@ -145,22 +150,9 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
             return;
         }
 
-        List<Integer> gridIds = dailyTemperatures.stream()
-                .map(DailyTemperatureRow::gridId)
-                .distinct()
-                .toList();
-        List<java.time.LocalDate> dates = dailyTemperatures.stream()
-                .map(DailyTemperatureRow::date)
-                .distinct()
-                .toList();
-
-        jdbcTemplate.update(
-                DELETE_EXISTING_DAILY_TEMPERATURE,
-                new MapSqlParameterSource()
-                        .addValue("gridIds", gridIds)
-                        .addValue("dates", dates)
-        );
-        jdbcTemplate.batchUpdate(INSERT_DAILY_TEMPERATURE, toDailyTemperatureSqlParameterSource(dailyTemperatures));
+        MapSqlParameterSource[] parameters = toDailyTemperatureSqlParameterSource(dailyTemperatures);
+        jdbcTemplate.batchUpdate(UPDATE_DAILY_TEMPERATURE, parameters);
+        jdbcTemplate.batchUpdate(INSERT_DAILY_TEMPERATURE, parameters);
         log.info("Saved {} daily temperature row(s).", dailyTemperatures.size());
     }
 
@@ -173,8 +165,8 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
     private MapSqlParameterSource createDailyTemperatureParameterSource(DailyTemperatureRow dailyTemperature) {
         return new MapSqlParameterSource()
                 .addValue("date", dailyTemperature.date())
-                .addValue("highestTemperature", dailyTemperature.highestTemperature())
-                .addValue("lowestTemperature", dailyTemperature.lowestTemperature())
+                .addValue("highestTemperature", dailyTemperature.highestTemperature(), Types.DOUBLE)
+                .addValue("lowestTemperature", dailyTemperature.lowestTemperature(), Types.DOUBLE)
                 .addValue("gridId", dailyTemperature.gridId());
     }
 }

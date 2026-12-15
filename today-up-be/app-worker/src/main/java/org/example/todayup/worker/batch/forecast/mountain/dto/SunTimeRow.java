@@ -9,4 +9,8 @@ public record SunTimeRow(
         LocalTime sunrise,
         LocalTime sunset
 ) {
+
+    public SunTimeRow withoutSunset() {
+        return new SunTimeRow(mountainId, date, sunrise, null);
+    }
 }

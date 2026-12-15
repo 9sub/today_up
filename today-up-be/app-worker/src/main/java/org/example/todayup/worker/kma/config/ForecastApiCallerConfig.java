@@ -1,6 +1,7 @@
 package org.example.todayup.worker.kma.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import org.example.todayup.worker.kma.midterm.MidtermLandForecastApiCaller;
 import org.example.todayup.worker.kma.midterm.MidtermTemperatureForecastApiCaller;
 import org.example.todayup.worker.kma.mountain.MountainForecastApiCaller;
@@ -8,6 +9,7 @@ import org.example.todayup.worker.kma.shortterm.ShortForecastApiCaller;
 import org.example.todayup.worker.kma.ultrashort.UltraShortForecastApiCaller;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration
@@ -34,7 +36,14 @@ public class ForecastApiCallerConfig {
             RestClient kmaPublicApiRestClient,
             ObjectMapper objectMapper
     ) {
-        return new MountainForecastApiCaller(kmaPublicApiRestClient, objectMapper);
+        // 정상 응답은 약 4초에 오고, 실패할 때는 50초 가까이 붙잡고 있어 먼저 끊는다.
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+        requestFactory.setReadTimeout(Duration.ofSeconds(15));
+        return new MountainForecastApiCaller(
+                kmaPublicApiRestClient.mutate().requestFactory(requestFactory).build(),
+                objectMapper
+        );
     }
 
     @Bean

@@ -33,10 +33,10 @@ public class DailyTemperatureEntity {
     private LocalDate date;
 
     @Column(name = "highest_temperature")
-    private double highestTemperature;
+    private Double highestTemperature;
 
     @Column(name = "lowest_temperature")
-    private double lowestTemperature;
+    private Double lowestTemperature;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "grid_id")

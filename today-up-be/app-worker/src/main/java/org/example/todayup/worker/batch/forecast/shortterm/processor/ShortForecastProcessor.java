@@ -174,15 +174,17 @@ public class ShortForecastProcessor implements ItemProcessor<ForecastGrid, Short
                         (first, second) -> first
                 ));
 
-        if (!values.containsKey("TMX") && !values.containsKey("TMN")) {
+        Double highestTemperature = forecastValueMapper.parseDoubleOrNull(values.get("TMX"));
+        Double lowestTemperature = forecastValueMapper.parseDoubleOrNull(values.get("TMN"));
+        if (highestTemperature == null && lowestTemperature == null) {
             return null;
         }
 
         return new DailyTemperatureRow(
                 gridId,
                 date,
-                forecastValueMapper.parseDouble(values.get("TMX"), 0.0),
-                forecastValueMapper.parseDouble(values.get("TMN"), 0.0)
+                highestTemperature,
+                lowestTemperature
         );
     }
 

@@ -377,7 +377,7 @@ Initialize DB:
 cd today-up-be
 docker compose -f docker-compose.dev.yml up -d --build
 ./scripts/init-local-data.sh
-curl -X POST http://localhost:18081/api/dev/forecasts/seed-all
+# 예보는 worker가 기상청에서 받아 저장한다. 약 2~3분 기다린 뒤 측정한다.
 ```
 
 Target URL:

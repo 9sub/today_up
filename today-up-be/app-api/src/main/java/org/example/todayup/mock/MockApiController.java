@@ -102,11 +102,9 @@ public class MockApiController {
         return map(
                 "startCard", weatherCard("출발", LocalDateTime.now().plusHours(1), "매우 좋음", 22.0),
                 "arrivalCard", weatherCard("도착", LocalDateTime.now().plusHours(4), "좋음", 19.5),
-                "adjustedArrivalCard", weatherCard("보정 도착", LocalDateTime.now().plusHours(4), "좋음", 18.8),
                 "descentCard", weatherCard("하산", LocalDateTime.now().plusHours(6), "약간 나쁨", 21.0),
                 "courseAltitude", 836,
                 "recommendComment", "오전 산행에 적합한 날씨입니다.",
-                "adjustedRecommendComment", "정상 부근은 체감온도가 낮아 바람막이를 준비하세요.",
                 "aiPackingRecommendation", map(
                         "summary", "오전 산행 기본 장비와 정상 바람 대비 장비를 챙기세요.",
                         "essentials", List.of("등산화", "충분한 물", "간식", "방풍 자켓"),

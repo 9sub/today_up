@@ -29,7 +29,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 const AI_WAIT_TIMEOUT_MS = 7000;
 const AI_PROGRESS_INTERVAL_MS = 100;
 const courseId = computed(() => Number(route.query.courseId ?? 0));
-const altitudeCorrection = ref(false);
+const NO_DATA = '정보 없음';
 const initialStart = createInitialStartDate();
 const selectedStartDate = ref(formatLocalDate(initialStart));
 const selectedStartTime = ref(formatLocalTime(initialStart));
@@ -111,7 +111,6 @@ function stopPackingRecommendationWait() {
 function createPackingRecommendationStreamUrl() {
   const params = new URLSearchParams({
     startDateTime: startDateTime.value,
-    altitudeCorrection: String(altitudeCorrection.value),
   });
   return `${API_BASE_URL}/card/course/${courseId.value}/packing-recommendation/stream?${params.toString()}`;
 }
@@ -162,7 +161,7 @@ function subscribePackingRecommendationStream() {
   };
 }
 
-watch([courseId, startDateTime, altitudeCorrection], subscribePackingRecommendationStream, { immediate: true });
+watch([courseId, startDateTime], subscribePackingRecommendationStream, { immediate: true });
 onBeforeUnmount(stopPackingRecommendationWait);
 
 const data = computed(() => forecastQuery.data.value);
@@ -172,17 +171,13 @@ const courseName = computed(() => data.value?.courseName ?? courseDetail.value?.
 const courseAltitude = computed(() => data.value?.courseAltitude ?? courseDetail.value?.altitude ?? null);
 const courseHeroImageUrl = computed(() => data.value?.courseImageUrl ?? courseDetail.value?.imageUrl ?? null);
 const mountainHeroImageUrl = computed(() => data.value?.mountainImageUrl ?? courseDetail.value?.mountainImageUrl ?? null);
-const selectedArrivalCard = computed(() => {
-  if (!data.value) return null;
-  return altitudeCorrection.value ? data.value.adjustedArrivalCard : data.value.arrivalCard;
-});
 const displayCards = computed(() => [
   { key: 'start', title: '시작', marker: 'START', dateTime: data.value?.startDateTime, card: data.value?.startCard ?? null },
-  { key: 'arrival', title: altitudeCorrection.value ? '조정 정상' : '정상', marker: 'TOP', dateTime: data.value?.arrivalDateTime, card: selectedArrivalCard.value },
+  { key: 'arrival', title: '정상', marker: 'TOP', dateTime: data.value?.arrivalDateTime, card: data.value?.arrivalCard ?? null },
   { key: 'descent', title: '하산', marker: 'DOWN', dateTime: data.value?.descentDateTime, card: data.value?.descentCard ?? null },
 ]);
 const surfaceCard = computed(() => data.value?.startCard ?? null);
-const summitCard = computed(() => selectedArrivalCard.value ?? null);
+const summitCard = computed(() => data.value?.arrivalCard ?? null);
 const surfaceTempHeight = computed(() => surfaceCard.value ? temperatureHeight(surfaceCard.value.temperature) : 16);
 const summitTempHeight = computed(() => summitCard.value ? temperatureHeight(summitCard.value.temperature) : 16);
 const surfaceWindWidth = computed(() => surfaceCard.value ? windWidth(surfaceCard.value.windSpeed) : 12);
@@ -217,8 +212,20 @@ const packingPreviewItems = computed(() => {
   ];
 });
 const formattedStart = computed(() => formatDateTime(data.value?.startDateTime ?? startDateTime.value));
-const sunrise = computed(() => (data.value?.sunrise ?? surfaceCard.value?.sunrise ?? '--:--').slice(0, 5));
-const sunset = computed(() => (data.value?.sunset ?? surfaceCard.value?.sunset ?? '--:--').slice(0, 5));
+const sunrise = computed(() => formatSunTime(data.value?.sunrise));
+const sunset = computed(() => formatSunTime(data.value?.sunset));
+const temperatureRange = computed(() => {
+  if (!data.value) return '--';
+  const lowest = surfaceCard.value?.lowestTemperature ?? null;
+  const highest = surfaceCard.value?.highestTemperature ?? null;
+  if (lowest === null && highest === null) return NO_DATA;
+  return `${lowest === null ? NO_DATA : `${lowest}°`} / ${highest === null ? NO_DATA : `${highest}°`}`;
+});
+
+function formatSunTime(value?: string | null) {
+  if (!data.value) return '--:--';
+  return value ? value.slice(0, 5) : NO_DATA;
+}
 
 function formatDateTime(value: string) {
   const date = new Date(value);
@@ -493,58 +500,6 @@ const dateOptionActiveClass = css`
 
   small {
     color: var(--grey-0);
-  }
-`;
-
-const toggleClass = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  border: 1px solid var(--grey-opacity-white-70);
-  border-radius: 999px;
-  padding: 0.42rem 0.7rem;
-  background: var(--grey-opacity-40);
-  color: var(--grey-100);
-  cursor: pointer;
-  white-space: nowrap;
-
-  @media (max-width: 760px) {
-    width: fit-content;
-  }
-
-  @media (max-width: 520px) {
-    grid-column: 1 / -1;
-    justify-content: center;
-  }
-`;
-
-const switchClass = css`
-  width: 2.1rem;
-  height: 1.16rem;
-  border-radius: 999px;
-  background: var(--grey-50);
-  position: relative;
-  transition: background 0.2s ease;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0.16rem;
-    left: 0.16rem;
-    width: 0.84rem;
-    height: 0.84rem;
-    border-radius: 50%;
-    background: var(--grey-100);
-    transition: transform 0.2s ease;
-  }
-`;
-
-const switchOnClass = css`
-  background: var(--primary-normal);
-
-  &::after {
-    transform: translateX(0.94rem);
-    background: var(--grey-0);
   }
 `;
 
@@ -1096,10 +1051,6 @@ const cardStatsClass = css`
               <option v-for="time in departureTimeOptions" :key="time" :value="time">{{ time }}</option>
             </select>
           </label>
-          <button :class="toggleClass" type="button" @click="altitudeCorrection = !altitudeCorrection">
-            <span :class="[switchClass, altitudeCorrection && switchOnClass]" />
-            고도 보정
-          </button>
         </div>
       </header>
 
@@ -1133,7 +1084,7 @@ const cardStatsClass = css`
               </div>
               <div :class="metricClass">
                 <span>최저/최고</span>
-                <strong>{{ surfaceCard ? `${surfaceCard.lowestTemperature}°/${surfaceCard.highestTemperature}°` : '--' }}</strong>
+                <strong>{{ temperatureRange }}</strong>
               </div>
               <div :class="metricClass">
                 <span>날씨</span>
@@ -1200,7 +1151,7 @@ const cardStatsClass = css`
                   <div :class="markerClass">{{ item.marker }}</div>
                   <div :class="cardTitleClass">
                     <h3>{{ item.title }}</h3>
-                    <p>{{ item.card ? `${formatHour(item.dateTime ?? item.card.dateTime)} · ${item.card.skyDescription}` : '예보 로딩 중' }}</p>
+                    <p>{{ item.card ? `${formatHour(item.dateTime ?? item.card.dateTime)} · ${item.card.skyDescription}` : data ? `예보 ${NO_DATA}` : '예보 로딩 중' }}</p>
                   </div>
                 </div>
                 <div :class="tempWrapClass">

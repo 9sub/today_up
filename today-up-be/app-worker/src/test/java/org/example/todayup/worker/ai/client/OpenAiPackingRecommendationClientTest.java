@@ -119,7 +119,6 @@ class OpenAiPackingRecommendationClientTest {
                 5.0,
                 3.0,
                 LocalDateTime.of(2026, 6, 25, 9, 0),
-                false,
                 snapshot,
                 snapshot,
                 snapshot

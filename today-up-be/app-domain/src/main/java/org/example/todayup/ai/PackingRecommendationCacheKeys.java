@@ -14,11 +14,10 @@ public final class PackingRecommendationCacheKeys {
         LocalDateTime normalizedStartDateTime = request.startDateTime() == null
                 ? LocalDateTime.now()
                 : request.startDateTime();
-        return "ai-packing:%s:%s:%s:%s".formatted(
+        return "ai-packing:%s:%s:%s".formatted(
                 request.courseId(),
                 normalizedStartDateTime.format(CACHE_DATE_FORMATTER),
-                toTimeBucket(normalizedStartDateTime),
-                request.altitudeCorrectionApplied()
+                toTimeBucket(normalizedStartDateTime)
         );
     }
 

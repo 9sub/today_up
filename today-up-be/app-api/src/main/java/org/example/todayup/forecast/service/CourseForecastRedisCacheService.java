@@ -57,12 +57,12 @@ public class CourseForecastRedisCacheService {
         this.lockReleaseErrorCounter = createCounter(meterRegistry, "lock_release_error");
     }
 
-    public Optional<CourseForecastResponse> find(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+    public Optional<CourseForecastResponse> find(Long courseId, LocalDateTime startDateTime) {
         if (!isAvailable()) {
             return Optional.empty();
         }
 
-        String cacheKey = createCacheKey(courseId, startDateTime, altitudeCorrection);
+        String cacheKey = createCacheKey(courseId, startDateTime);
         try {
             Optional<CourseForecastResponse> response = readValue(cacheKey);
             if (response.isEmpty()) {
@@ -80,12 +80,12 @@ public class CourseForecastRedisCacheService {
         }
     }
 
-    public void put(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection, CourseForecastResponse response) {
+    public void put(Long courseId, LocalDateTime startDateTime, CourseForecastResponse response) {
         if (!isAvailable() || response == null) {
             return;
         }
 
-        String cacheKey = createCacheKey(courseId, startDateTime, altitudeCorrection);
+        String cacheKey = createCacheKey(courseId, startDateTime);
         try {
             redisTemplate.opsForValue().set(
                     cacheKey,
@@ -111,14 +111,13 @@ public class CourseForecastRedisCacheService {
     public boolean tryAcquireLock(
             Long courseId,
             LocalDateTime startDateTime,
-            boolean altitudeCorrection,
             String requestId
     ) {
         if (!stampedeLockEnabled()) {
             return false;
         }
 
-        String lockKey = createLockKey(courseId, startDateTime, altitudeCorrection);
+        String lockKey = createLockKey(courseId, startDateTime);
         try {
             Boolean acquired = redisTemplate.execute((RedisCallback<Boolean>) connection -> connection.stringCommands().set(
                     lockKey.getBytes(),
@@ -141,14 +140,13 @@ public class CourseForecastRedisCacheService {
 
     public Optional<CourseForecastResponse> waitForValue(
             Long courseId,
-            LocalDateTime startDateTime,
-            boolean altitudeCorrection
+            LocalDateTime startDateTime
     ) {
         if (!stampedeLockEnabled()) {
             return Optional.empty();
         }
 
-        String cacheKey = createCacheKey(courseId, startDateTime, altitudeCorrection);
+        String cacheKey = createCacheKey(courseId, startDateTime);
         for (int attempt = 0; attempt < properties.lockWaitRetries(); attempt++) {
             lockWaitCounter.increment();
             log.info("cache=courseForecast lock=wait key={} attempt={}", cacheKey, attempt + 1);
@@ -175,14 +173,13 @@ public class CourseForecastRedisCacheService {
     public void releaseLock(
             Long courseId,
             LocalDateTime startDateTime,
-            boolean altitudeCorrection,
             String requestId
     ) {
         if (!stampedeLockEnabled()) {
             return;
         }
 
-        String lockKey = createLockKey(courseId, startDateTime, altitudeCorrection);
+        String lockKey = createLockKey(courseId, startDateTime);
         byte[] script = """
                 if redis.call('get', KEYS[1]) == ARGV[1] then
                   return redis.call('del', KEYS[1])
@@ -219,12 +216,12 @@ public class CourseForecastRedisCacheService {
         return Optional.of(objectMapper.readValue(cachedValue, CourseForecastResponse.class));
     }
 
-    private String createCacheKey(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
-        return "course-forecast:%s:%s:%s".formatted(courseId, startDateTime, altitudeCorrection);
+    private String createCacheKey(Long courseId, LocalDateTime startDateTime) {
+        return "course-forecast:%s:%s".formatted(courseId, startDateTime);
     }
 
-    private String createLockKey(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
-        return "lock:" + createCacheKey(courseId, startDateTime, altitudeCorrection);
+    private String createLockKey(Long courseId, LocalDateTime startDateTime) {
+        return "lock:" + createCacheKey(courseId, startDateTime);
     }
 
     private void sleepBeforeRetry() {

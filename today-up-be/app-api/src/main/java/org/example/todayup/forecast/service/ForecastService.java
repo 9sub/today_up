@@ -47,12 +47,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequiredArgsConstructor
 public class ForecastService {
 
-    private static final double STANDARD_TEMPERATURE_LAPSE_RATE = 0.0065;
-    private static final double DEACON_EXPONENT = 0.14;
-    private static final double STANDARD_WIND_MEASUREMENT_HEIGHT = 10.0;
     private static final double EARTH_RADIUS_KM = 6371.0088;
     private static final double ASCENT_SPEED_KMH = 2.0;
     private static final double DESCENT_SPEED_KMH = 3.0;
+    private static final long MAX_FORECAST_GAP_HOURS = 3;
 
     private final ForecastJpaRepository forecastJpaRepository;
     private final DailyTemperatureJpaRepository dailyTemperatureJpaRepository;
@@ -137,12 +135,11 @@ public class ForecastService {
     }
 
     @Transactional(readOnly = true)
-    public CourseForecastResponse getCourseForecast(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+    public CourseForecastResponse getCourseForecast(Long courseId, LocalDateTime startDateTime) {
         LocalDateTime normalizedStartDateTime = normalizeStartDateTime(startDateTime);
         Optional<CourseForecastResponse> cachedResponse = courseForecastRedisCacheService.find(
                 courseId,
-                normalizedStartDateTime,
-                altitudeCorrection
+                normalizedStartDateTime
         );
         if (cachedResponse.isPresent()) {
             return cachedResponse.get();
@@ -153,18 +150,16 @@ public class ForecastService {
             if (courseForecastRedisCacheService.tryAcquireLock(
                     courseId,
                     normalizedStartDateTime,
-                    altitudeCorrection,
                     requestId
             )) {
                 try {
-                    CourseForecastResponse response = createCourseForecastResponse(courseId, normalizedStartDateTime, altitudeCorrection);
-                    courseForecastRedisCacheService.put(courseId, normalizedStartDateTime, altitudeCorrection, response);
+                    CourseForecastResponse response = createCourseForecastResponse(courseId, normalizedStartDateTime);
+                    courseForecastRedisCacheService.put(courseId, normalizedStartDateTime, response);
                     return response;
                 } finally {
                     courseForecastRedisCacheService.releaseLock(
                             courseId,
                             normalizedStartDateTime,
-                            altitudeCorrection,
                             requestId
                     );
                 }
@@ -172,38 +167,27 @@ public class ForecastService {
 
             Optional<CourseForecastResponse> waitedResponse = courseForecastRedisCacheService.waitForValue(
                     courseId,
-                    normalizedStartDateTime,
-                    altitudeCorrection
+                    normalizedStartDateTime
             );
             if (waitedResponse.isPresent()) {
                 return waitedResponse.get();
             }
         }
 
-        CourseForecastResponse response = createCourseForecastResponse(courseId, normalizedStartDateTime, altitudeCorrection);
-        courseForecastRedisCacheService.put(courseId, normalizedStartDateTime, altitudeCorrection, response);
+        CourseForecastResponse response = createCourseForecastResponse(courseId, normalizedStartDateTime);
+        courseForecastRedisCacheService.put(courseId, normalizedStartDateTime, response);
         return response;
     }
 
-    private CourseForecastResponse createCourseForecastResponse(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+    private CourseForecastResponse createCourseForecastResponse(Long courseId, LocalDateTime startDateTime) {
         CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
-        AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
-        ForecastCardResponse adjustedArrivalCard = toForecastCard(
-                "고도 보정 정상",
-                context.arrivalForecast(),
-                context.sunTime(),
-                context.dailyTemperature(),
-                arrivalAdjustment
-        );
 
         return new CourseForecastResponse(
                 context.startCard(),
                 context.arrivalCard(),
-                adjustedArrivalCard,
                 context.descentCard(),
                 context.course().getAltitude(),
                 createRecommendComment(context.orderedForecasts()),
-                createAdjustedRecommendComment(context.arrivalForecast(), arrivalAdjustment),
                 context.mountain().getId(),
                 context.mountain().getName(),
                 context.course().getId(),
@@ -215,59 +199,38 @@ public class ForecastService {
                 context.descentAt(),
                 context.sunTime() == null ? null : context.sunTime().getSunrise(),
                 context.sunTime() == null ? null : context.sunTime().getSunset(),
-                altitudeCorrection,
                 context.hourlyForecasts(),
                 null
         );
     }
 
     @Transactional(readOnly = true)
-    public PackingRecommendationResponse getPackingRecommendation(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+    public PackingRecommendationResponse getPackingRecommendation(Long courseId, LocalDateTime startDateTime) {
         CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
-        AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
-        ForecastCardResponse adjustedArrivalCard = toForecastCard(
-                "고도 보정 정상",
-                context.arrivalForecast(),
-                context.sunTime(),
-                context.dailyTemperature(),
-                arrivalAdjustment
-        );
-        ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : context.arrivalCard();
 
         return packingRecommendationService.recommend(
                 createPackingRecommendationRequest(
                         context.course(),
                         context.mountain(),
                         context.startAt(),
-                        altitudeCorrection,
                         context.startCard(),
-                        packingArrivalCard,
+                        context.arrivalCard(),
                         context.descentCard()
                 )
         );
     }
 
     @Transactional(readOnly = true)
-    public SseEmitter streamPackingRecommendation(Long courseId, LocalDateTime startDateTime, boolean altitudeCorrection) {
+    public SseEmitter streamPackingRecommendation(Long courseId, LocalDateTime startDateTime) {
         CourseForecastContext context = createCourseForecastContext(courseId, startDateTime);
-        AltitudeAdjustment arrivalAdjustment = createAltitudeAdjustment(context.arrivalForecast(), context.course().getAltitude());
-        ForecastCardResponse adjustedArrivalCard = toForecastCard(
-                "고도 보정 정상",
-                context.arrivalForecast(),
-                context.sunTime(),
-                context.dailyTemperature(),
-                arrivalAdjustment
-        );
-        ForecastCardResponse packingArrivalCard = altitudeCorrection ? adjustedArrivalCard : context.arrivalCard();
 
         return packingRecommendationService.stream(
                 createPackingRecommendationRequest(
                         context.course(),
                         context.mountain(),
                         context.startAt(),
-                        altitudeCorrection,
                         context.startCard(),
-                        packingArrivalCard,
+                        context.arrivalCard(),
                         context.descentCard()
                 )
         );
@@ -312,9 +275,9 @@ public class ForecastService {
         SunTimeEntity sunTime = findSunTime(mountain, startAt.toLocalDate()).orElse(null);
         DailyTemperatureEntity dailyTemperature = findDailyTemperature(surfaceGrid, startAt.toLocalDate()).orElse(null);
 
-        ForecastCardResponse startCard = toForecastCard("출발", startForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
-        ForecastCardResponse arrivalCard = toForecastCard("정상", arrivalForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
-        ForecastCardResponse descentCard = toForecastCard("하산", descentForecast, sunTime, dailyTemperature, AltitudeAdjustment.none());
+        ForecastCardResponse startCard = toForecastCard("출발", startForecast, sunTime, dailyTemperature);
+        ForecastCardResponse arrivalCard = toForecastCard("정상", arrivalForecast, sunTime, dailyTemperature);
+        ForecastCardResponse descentCard = toForecastCard("하산", descentForecast, sunTime, dailyTemperature);
 
         return new CourseForecastContext(
                 course,
@@ -325,9 +288,7 @@ public class ForecastService {
                 startCard,
                 arrivalCard,
                 descentCard,
-                arrivalForecast,
                 sunTime,
-                dailyTemperature,
                 orderedForecasts,
                 hourlyForecasts,
                 surfaceGrid,
@@ -344,9 +305,7 @@ public class ForecastService {
             ForecastCardResponse startCard,
             ForecastCardResponse arrivalCard,
             ForecastCardResponse descentCard,
-            ForecastEntity arrivalForecast,
             SunTimeEntity sunTime,
-            DailyTemperatureEntity dailyTemperature,
             List<ForecastEntity> orderedForecasts,
             List<ForecastResponse> hourlyForecasts,
             GridEntity surfaceGrid,
@@ -358,7 +317,6 @@ public class ForecastService {
             CourseEntity course,
             MountainEntity mountain,
             LocalDateTime startAt,
-            boolean altitudeCorrection,
             ForecastCardResponse startCard,
             ForecastCardResponse arrivalCard,
             ForecastCardResponse descentCard
@@ -371,7 +329,6 @@ public class ForecastService {
                 course.getTotalDistance(),
                 course.getTotalDuration(),
                 startAt,
-                altitudeCorrection,
                 toPackingForecastSnapshot(startCard),
                 toPackingForecastSnapshot(arrivalCard),
                 toPackingForecastSnapshot(descentCard)
@@ -418,12 +375,13 @@ public class ForecastService {
         WeatherMetricResponse weatherMetric = forecast == null
                 ? null
                 : new WeatherMetricResponse(
+                forecast.getDateTime(),
                 forecast.getPrecipitationType(),
                 forecast.getSky(),
                 forecast.getTemperature(),
-                applyTemperatureLapseRate(forecast.getTemperature(), mountain.getAltitude()),
                 forecast.getWindSpeed(),
-                applyDeaconWindProfile(forecast.getWindSpeed(), mountain.getAltitude())
+                forecast.getPrecipitation(),
+                forecast.getHumidity()
         );
         return new MountainCardResponse(
                 mountain.getId(),
@@ -445,43 +403,36 @@ public class ForecastService {
             String title,
             ForecastEntity forecast,
             SunTimeEntity sunTime,
-            DailyTemperatureEntity dailyTemperature,
-            AltitudeAdjustment altitudeAdjustment
+            DailyTemperatureEntity dailyTemperature
     ) {
         if (forecast == null) {
             return null;
         }
 
-        double displayTemperature = altitudeAdjustment.hasValue()
-                ? altitudeAdjustment.temperature()
-                : forecast.getTemperature();
-        double displayWindSpeed = altitudeAdjustment.hasValue()
-                ? altitudeAdjustment.windSpeed()
-                : forecast.getWindSpeed();
-        double apparentTemperature = calculateApparentTemperature(displayTemperature, displayWindSpeed, forecast.getHumidity());
+        double temperature = forecast.getTemperature();
+        double windSpeed = forecast.getWindSpeed();
+        double apparentTemperature = calculateApparentTemperature(temperature, windSpeed, forecast.getHumidity());
         return new ForecastCardResponse(
                 title,
                 forecast.getDateTime(),
-                createHikingActivity(forecast, displayTemperature, displayWindSpeed),
-                displayTemperature,
+                createHikingActivity(forecast, temperature, windSpeed),
+                temperature,
                 apparentTemperature,
-                createTemperatureDescription(displayTemperature),
+                createTemperatureDescription(temperature),
                 forecast.getPrecipitation(),
                 createProbabilityDescription(forecast),
                 forecast.getPrecipitationType(),
                 forecast.getSky(),
                 forecast.getSky().description(),
-                displayWindSpeed,
-                createWindSpeedDescription(displayWindSpeed),
+                windSpeed,
+                createWindSpeedDescription(windSpeed),
                 forecast.getHumidity(),
                 createHumidityDescription(forecast.getHumidity()),
-                dailyTemperature == null ? forecast.getTemperature() : dailyTemperature.getHighestTemperature(),
-                dailyTemperature == null ? forecast.getTemperature() : dailyTemperature.getLowestTemperature(),
+                dailyTemperature == null ? null : dailyTemperature.getHighestTemperature(),
+                dailyTemperature == null ? null : dailyTemperature.getLowestTemperature(),
                 forecast.getWindDir().description(),
                 sunTime == null ? null : sunTime.getSunrise(),
-                sunTime == null ? null : sunTime.getSunset(),
-                altitudeAdjustment.hasValue() ? altitudeAdjustment.temperature() : null,
-                altitudeAdjustment.hasValue() ? altitudeAdjustment.windSpeed() : null
+                sunTime == null ? null : sunTime.getSunset()
         );
     }
 
@@ -570,14 +521,14 @@ public class ForecastService {
                 .toList();
     }
 
+    // 먼 날짜의 예보는 3시간 간격으로 온다. 그보다 떨어진 예보는 다른 시각의 날씨이므로 쓰지 않는다.
     private ForecastEntity findForecastAtOrAfter(List<ForecastEntity> forecasts, LocalDateTime targetDateTime) {
-        if (forecasts.isEmpty()) {
-            return null;
-        }
+        LocalDateTime limit = targetDateTime.plusHours(MAX_FORECAST_GAP_HOURS);
         return forecasts.stream()
                 .filter(forecast -> !forecast.getDateTime().isBefore(targetDateTime))
+                .filter(forecast -> !forecast.getDateTime().isAfter(limit))
                 .findFirst()
-                .orElse(forecasts.get(forecasts.size() - 1));
+                .orElse(null);
     }
 
     private String createRecommendComment(List<ForecastEntity> forecasts) {
@@ -596,19 +547,6 @@ public class ForecastService {
             return "바람이 강한 시간대가 있습니다. 능선 구간에서 주의하세요.";
         }
         return "저장된 단기 예보 기준으로 산행 가능한 날씨입니다.";
-    }
-
-    private String createAdjustedRecommendComment(ForecastEntity forecast, AltitudeAdjustment altitudeAdjustment) {
-        if (forecast == null) {
-            return "정상 기준 예보 데이터가 없습니다.";
-        }
-        if (!altitudeAdjustment.hasValue()) {
-            return createRecommendComment(List.of(forecast));
-        }
-        if (altitudeAdjustment.temperature() <= 0.0 || altitudeAdjustment.windSpeed() >= 8.0) {
-            return "고도 보정 기준 정상 체감 조건이 좋지 않습니다. 보온과 방풍 장비를 준비하세요.";
-        }
-        return "고도 보정 기준 정상 날씨도 산행 가능한 범위입니다.";
     }
 
     private String createHikingActivity(ForecastEntity forecast, double temperature, double windSpeed) {
@@ -686,25 +624,6 @@ public class ForecastService {
         return dailyTemperatureJpaRepository.findFirstByGridEntityIdAndDate(grid.getId(), date);
     }
 
-    private AltitudeAdjustment createAltitudeAdjustment(ForecastEntity forecast, int targetAltitude) {
-        if (forecast == null) {
-            return AltitudeAdjustment.none();
-        }
-        return new AltitudeAdjustment(
-                applyTemperatureLapseRate(forecast.getTemperature(), targetAltitude),
-                applyDeaconWindProfile(forecast.getWindSpeed(), targetAltitude)
-        );
-    }
-
-    private double applyTemperatureLapseRate(double baseTemperature, int targetAltitude) {
-        return roundOneDecimal(baseTemperature - (STANDARD_TEMPERATURE_LAPSE_RATE * Math.max(targetAltitude, 0)));
-    }
-
-    private double applyDeaconWindProfile(double baseWindSpeed, int targetAltitude) {
-        double targetHeight = Math.max(STANDARD_WIND_MEASUREMENT_HEIGHT, targetAltitude);
-        return roundOneDecimal(baseWindSpeed * Math.pow(targetHeight / STANDARD_WIND_MEASUREMENT_HEIGHT, DEACON_EXPONENT));
-    }
-
     private double roundOneDecimal(double value) {
         return Math.round(value * 10.0) / 10.0;
     }
@@ -714,19 +633,5 @@ public class ForecastService {
             return null;
         }
         return image.getImageUrl();
-    }
-
-    private record AltitudeAdjustment(
-            Double temperature,
-            Double windSpeed
-    ) {
-
-        private static AltitudeAdjustment none() {
-            return new AltitudeAdjustment(null, null);
-        }
-
-        private boolean hasValue() {
-            return temperature != null && windSpeed != null;
-        }
     }
 }

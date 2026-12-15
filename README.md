@@ -49,12 +49,12 @@
 ![Redis 캐싱 성능 비교, 후](docs/images/performance-redis-cache-after.png)
 
 
-코스 예보 조회는 같은 `courseId`, `startDateTime`, `altitudeCorrection` 조합으로 반복 요청될 가능성이 높습니다. 매 요청마다 코스, 산, 격자, 예보, 일출·일몰 데이터를 DB에서 다시 조합하면 동일한 응답을 만들기 위해 불필요한 DB 조회와 응답 생성 비용이 반복됩니다.
+코스 예보 조회는 같은 `courseId`, `startDateTime` 조합으로 반복 요청될 가능성이 높습니다. 매 요청마다 코스, 산, 격자, 예보, 일출·일몰 데이터를 DB에서 다시 조합하면 동일한 응답을 만들기 위해 불필요한 DB 조회와 응답 생성 비용이 반복됩니다.
 
 이를 줄이기 위해 Redis cache-aside 전략을 적용했습니다.
 
 ```text
-course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
+course-forecast:{courseId}:{startDateTime}
 ```
 
 처리 흐름은 다음과 같습니다.
@@ -76,7 +76,7 @@ course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
 오늘 오름은 Redis lock을 이용해 같은 cache key에 대한 동시 재계산을 제한했습니다.
 
 ```text
-lock:course-forecast:{courseId}:{startDateTime}:{altitudeCorrection}
+lock:course-forecast:{courseId}:{startDateTime}
 ```
 
 동작 방식은 다음과 같습니다.
@@ -100,7 +100,7 @@ AI 준비물 추천은 외부 AI API 호출이 포함되어 일반 DB 조회보�
 이를 위해 AI 추천 결과도 Redis에 저장합니다.
 
 ```text
-ai-packing:{courseId}:{yyyyMMdd}:{timeBucket}:{altitudeCorrection}
+ai-packing:{courseId}:{yyyyMMdd}:{timeBucket}
 ```
 
 `timeBucket`은 `night`, `morning`, `afternoon`, `evening`으로 나누어 분 단위 요청 차이를 하나의 시간대로 묶습니다. 준비물 추천은 분 단위로 달라질 가능성이 낮기 때문에, 날짜와 넓은 시간대를 기준으로 캐시 key를 설계해 재사용률을 높였습니다.
@@ -173,8 +173,12 @@ docker compose up -d --build
 1. MySQL, Redis 실행
 2. API 서버 실행 및 JPA 스키마 생성
 3. `today-up-be/initdb/99_all.sql` 초기 데이터 적재
-4. `POST /api/dev/forecasts/seed-all` 개발용 예보 데이터 적재
-5. Worker, Frontend, Prometheus, Grafana 실행
+4. Worker, Frontend, Prometheus, Grafana 실행
+5. Worker가 기상청 예보를 받아 저장 (약 2~3분)
+
+예보는 모두 기상청에서 받습니다. 루트 `.env`에 `KMA_API_KEY`가 없으면 예보가 "정보 없음"으로 나옵니다.
+
+예전 버전을 띄운 적이 있다면 데이터베이스에 개발용 가짜 예보가 남아 있습니다. [문제 해결 기록 10번](docs/troubleshooting.md#10-메인-화면과-예보-화면의-기온이-크게-다르다)의 순서로 한 번 정리합니다.
 
 서비스 접속 정보는 다음과 같습니다.
 
