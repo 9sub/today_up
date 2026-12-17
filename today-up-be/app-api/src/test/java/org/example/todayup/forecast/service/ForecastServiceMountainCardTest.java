@@ -178,6 +178,21 @@ class ForecastServiceMountainCardTest {
         assertThat(response.startCard().probabilityDescription()).isEqualTo("강수확률 정보 없음");
     }
 
+    @Test
+    void summitCardUsesCourseHighestPointGrid() {
+        GridEntity highestGrid = gridJpaRepository.save(GridEntity.of(61, 128));
+        GridEntity mountainGrid = saveMountainWithCourse(highestGrid);
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(mountainGrid, nextHour, 5.0);
+        saveForecast(mountainGrid, nextHour.plusHours(1), 5.0);
+        saveForecast(highestGrid, nextHour.plusHours(1), -2.0);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), nextHour);
+
+        assertThat(response.startCard().temperature()).isEqualTo(5.0);
+        assertThat(response.arrivalCard().temperature()).isEqualTo(-2.0);
+    }
+
     private Long findTestCourseId() {
         return forecastService.getCourseOptions(findTestMountainCard().mountainId()).getFirst().courseId();
     }
@@ -190,6 +205,10 @@ class ForecastServiceMountainCardTest {
     }
 
     private GridEntity saveMountainWithCourse() {
+        return saveMountainWithCourse(null);
+    }
+
+    private GridEntity saveMountainWithCourse(GridEntity highestGrid) {
         GridEntity grid = gridJpaRepository.save(GridEntity.of(60, 127));
         MountainEntity mountain = mountainJpaRepository.save(MountainEntity.builder()
                 .code(9999)
@@ -209,6 +228,7 @@ class ForecastServiceMountainCardTest {
                 .totalDuration(1.0)
                 .mountainEntity(mountain)
                 .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/course.png")))
+                .highestGridEntity(highestGrid)
                 .build());
         return grid;
     }

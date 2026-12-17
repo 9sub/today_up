@@ -246,7 +246,7 @@ public class ForecastService {
         LocalDateTime descentAt = arrivalAt.plusMinutes(hikingTime.descentMinutes());
 
         GridEntity surfaceGrid = findSurfaceGrid(coursePoints, mountain);
-        GridEntity summitGrid = findSummitGrid(coursePoints, mountain);
+        GridEntity summitGrid = findSummitGrid(course, coursePoints, mountain);
         List<Integer> gridIds = Stream.of(surfaceGrid, summitGrid)
                 .filter(Objects::nonNull)
                 .map(GridEntity::getId)
@@ -507,7 +507,11 @@ public class ForecastService {
                 .orElse(mountain.getGridEntity());
     }
 
-    private GridEntity findSummitGrid(List<CoursePointEntity> points, MountainEntity mountain) {
+    // 정상 카드는 코스의 최고점 구역을 쓴다. 정상을 지나는 코스는 그 최고점이 정상이다.
+    private GridEntity findSummitGrid(CourseEntity course, List<CoursePointEntity> points, MountainEntity mountain) {
+        if (course.getHighestGridEntity() != null) {
+            return course.getHighestGridEntity();
+        }
         if (mountain.getGridEntity() != null) {
             return mountain.getGridEntity();
         }
