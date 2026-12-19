@@ -339,7 +339,7 @@ DELIMITER ;
         image_sql_value = str(image_id) if image_id is not None else "NULL"
         mountain_sql.append(f"""INSERT INTO mountain (code, name, altitude, latitude, longitude, description, grid_id, image_id)
 SELECT {meta["code"]}, {sql_quote(mountain)}, {altitude}, {latitude}, {longitude}, {sql_quote(description)},
-       ensure_grid_id({meta["lon"]}, {meta["lat"]}), {image_sql_value}
+       ensure_grid_id({longitude}, {latitude}), {image_sql_value}
 WHERE NOT EXISTS (SELECT 1 FROM mountain WHERE code = {meta["code"]});
 
 UPDATE mountain
@@ -348,7 +348,7 @@ SET name = {sql_quote(mountain)},
     latitude = {latitude},
     longitude = {longitude},
     description = {sql_quote(description)},
-    grid_id = ensure_grid_id({meta["lon"]}, {meta["lat"]}),
+    grid_id = ensure_grid_id({longitude}, {latitude}),
     image_id = {image_sql_value}
 WHERE code = {meta["code"]};
 """)
@@ -388,6 +388,8 @@ WHERE code = {meta["code"]};
         "SOURCE initdb/01_images_and_mountains.sql;",
         "SOURCE initdb/02_course_images.sql;",
         "SOURCE initdb/03_courses_and_points.sql;",
+        # 04는 tools/build_course_highest_points.py가 03을 읽어 만든다. 03을 다시 만들면 그것도 다시 실행한다.
+        "SOURCE initdb/04_course_highest_points.sql;",
         "",
     ]
     write(initdb / "99_all.sql", "\n".join(all_sql))

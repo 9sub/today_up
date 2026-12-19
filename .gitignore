@@ -6,3 +6,4 @@
 */.env
 
 today-up-be/tools/__pycache__
+today-up-be/tools/.cache

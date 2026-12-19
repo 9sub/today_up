@@ -22,8 +22,10 @@ import org.example.todayup.image.entity.ImageEntity;
 import org.example.todayup.image.repository.ImageJpaRepository;
 import org.example.todayup.mountain.domain.Level;
 import org.example.todayup.mountain.entity.CourseEntity;
+import org.example.todayup.mountain.entity.CoursePointEntity;
 import org.example.todayup.mountain.entity.MountainEntity;
 import org.example.todayup.mountain.repository.CourseJpaRepository;
+import org.example.todayup.mountain.repository.CoursePointJpaRepository;
 import org.example.todayup.mountain.repository.MountainJpaRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +58,9 @@ class ForecastServiceMountainCardTest {
 
     @Autowired
     private CourseJpaRepository courseJpaRepository;
+
+    @Autowired
+    private CoursePointJpaRepository coursePointJpaRepository;
 
     @Test
     void mountainCardUsesNearestForecastAtOrAfterNow() {
@@ -178,6 +183,120 @@ class ForecastServiceMountainCardTest {
         assertThat(response.startCard().probabilityDescription()).isEqualTo("강수확률 정보 없음");
     }
 
+    @Test
+    void summitCardUsesCourseHighestPointGrid() {
+        GridEntity highestGrid = gridJpaRepository.save(GridEntity.of(61, 128));
+        GridEntity mountainGrid = saveMountainWithCourse(highestGrid);
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(mountainGrid, nextHour, 5.0);
+        saveForecast(mountainGrid, nextHour.plusHours(1), 5.0);
+        saveForecast(highestGrid, nextHour.plusHours(1), -2.0);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), nextHour);
+
+        assertThat(response.startCard().temperature()).isEqualTo(5.0);
+        assertThat(response.arrivalCard().temperature()).isEqualTo(-2.0);
+    }
+
+    @Test
+    void courseThatDescendsAlongRouteGoesDownTheRestOfTheRouteFromTheHighestPoint() {
+        // 출발 → 최고점 2km → 경로 끝 3km. 최고점 뒤 길에서 300m를 다시 오른다.
+        GridEntity startGrid = gridJpaRepository.save(GridEntity.of(60, 127));
+        GridEntity highestGrid = gridJpaRepository.save(GridEntity.of(61, 128));
+        GridEntity endGrid = gridJpaRepository.save(GridEntity.of(62, 129));
+        MountainEntity mountain = saveMountain(startGrid);
+        CourseEntity course = courseJpaRepository.save(CourseEntity.builder()
+                .name("테스트 순환 코스")
+                .level(Level.EASY)
+                .altitude(1000)
+                .totalDistance(5.0)
+                .totalDuration(4.0)
+                .mountainEntity(mountain)
+                .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/course.png")))
+                .highestGridEntity(highestGrid)
+                .distanceToHighestKm(2.0)
+                .descendsAlongRoute(true)
+                .descentClimbMeters(300)
+                .build());
+        saveCoursePoint(course, 37.0, startGrid);
+        saveCoursePoint(course, 37.018, highestGrid);
+        saveCoursePoint(course, 37.045, endGrid);
+
+        LocalDateTime startAt = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(startGrid, startAt, 5.0);
+        saveForecast(highestGrid, startAt.plusHours(1), -2.0);
+        saveForecast(startGrid, startAt.plusHours(3), 1.0);
+        saveForecast(endGrid, startAt.plusHours(3), 8.0);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(course.getId(), startAt);
+
+        // 정상: 최고점까지 2km ÷ 시속 2km = 1시간.
+        assertThat(response.arrivalDateTime()).isEqualTo(startAt.plusHours(1));
+        assertThat(response.arrivalCard().temperature()).isEqualTo(-2.0);
+        // 하산: 남은 3km ÷ 시속 3km = 1시간, 다시 오르는 300m ÷ 시간당 300m = 1시간.
+        assertThat(response.descentDateTime()).isEqualTo(startAt.plusHours(3));
+        // 하산 카드는 출발점이 아니라 경로 끝의 구역을 쓴다.
+        assertThat(response.descentCard().temperature()).isEqualTo(8.0);
+    }
+
+    @Test
+    void courseThatEndsHighComesBackTheSameWay() {
+        GridEntity startGrid = gridJpaRepository.save(GridEntity.of(60, 127));
+        GridEntity endGrid = gridJpaRepository.save(GridEntity.of(62, 129));
+        MountainEntity mountain = saveMountain(startGrid);
+        CourseEntity course = courseJpaRepository.save(CourseEntity.builder()
+                .name("테스트 편도 코스")
+                .level(Level.EASY)
+                .altitude(1000)
+                .totalDistance(6.0)
+                .totalDuration(3.0)
+                .mountainEntity(mountain)
+                .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/course.png")))
+                .highestGridEntity(endGrid)
+                .distanceToHighestKm(6.0)
+                .descendsAlongRoute(false)
+                .descentClimbMeters(0)
+                .build());
+        saveCoursePoint(course, 37.0, startGrid);
+        saveCoursePoint(course, 37.054, endGrid);
+
+        LocalDateTime startAt = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(startGrid, startAt, 5.0);
+        saveForecast(endGrid, startAt.plusHours(3), -2.0);
+        saveForecast(startGrid, startAt.plusHours(5), 4.0);
+        saveForecast(endGrid, startAt.plusHours(5), -3.0);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(course.getId(), startAt);
+
+        // 경로 전체 6km를 시속 2km로 오르고, 같은 길 6km를 시속 3km로 내려온다.
+        assertThat(response.arrivalDateTime()).isEqualTo(startAt.plusHours(3));
+        assertThat(response.descentDateTime()).isEqualTo(startAt.plusHours(5));
+        // 하산 카드는 출발점의 구역을 쓴다.
+        assertThat(response.descentCard().temperature()).isEqualTo(4.0);
+    }
+
+    private MountainEntity saveMountain(GridEntity grid) {
+        return mountainJpaRepository.save(MountainEntity.builder()
+                .code(9998)
+                .name("테스트 순환산")
+                .altitude(1000)
+                .latitude(37.5665)
+                .longitude(126.978)
+                .description("테스트용 산")
+                .gridEntity(grid)
+                .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/mountain.png")))
+                .build());
+    }
+
+    private void saveCoursePoint(CourseEntity course, double latitude, GridEntity grid) {
+        coursePointJpaRepository.save(CoursePointEntity.builder()
+                .courseEntity(course)
+                .latitude(latitude)
+                .longitude(127.0)
+                .gridEntity(grid)
+                .build());
+    }
+
     private Long findTestCourseId() {
         return forecastService.getCourseOptions(findTestMountainCard().mountainId()).getFirst().courseId();
     }
@@ -190,6 +309,10 @@ class ForecastServiceMountainCardTest {
     }
 
     private GridEntity saveMountainWithCourse() {
+        return saveMountainWithCourse(null);
+    }
+
+    private GridEntity saveMountainWithCourse(GridEntity highestGrid) {
         GridEntity grid = gridJpaRepository.save(GridEntity.of(60, 127));
         MountainEntity mountain = mountainJpaRepository.save(MountainEntity.builder()
                 .code(9999)
@@ -209,6 +332,7 @@ class ForecastServiceMountainCardTest {
                 .totalDuration(1.0)
                 .mountainEntity(mountain)
                 .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/course.png")))
+                .highestGridEntity(highestGrid)
                 .build());
         return grid;
     }

@@ -13,6 +13,8 @@ if [[ "${1:-}" == "--generate" || "${1:-}" == "--generate-only" ]]; then
   fi
 
   python3 tools/build_local_init_data.py --source "$SOURCE_DIR" --repo "$ROOT_DIR"
+  # 코스 자료가 바뀌었으니 코스마다 최고점도 다시 계산한다. 높이 자료를 받으려면 인터넷이 필요하다.
+  python3 tools/build_course_highest_points.py --repo "$ROOT_DIR"
 
   if [[ "${1:-}" == "--generate-only" ]]; then
     exit 0
