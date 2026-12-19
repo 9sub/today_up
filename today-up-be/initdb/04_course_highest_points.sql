@@ -3,761 +3,1065 @@
 -- 정상이 아닌 최고점의 높이는 OpenTopoData SRTM 30m 지형 자료 값이다.
 
 -- 백운대 코스: 정상을 지남 (정상까지 가장 가까울 때 3m)
+--   경로 1.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.978, 37.6587);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.6587,
     c.highest_longitude = 126.978,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 1.92,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 40 AND c.name = '백운대 코스';
 
 -- 비봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 3.7km)
+--   경로 2.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.9591789, 37.6280223);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.6280223,
     c.highest_longitude = 126.9591789,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 527
+    c.altitude = 527,
+    c.distance_to_highest_km = 1.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 40 AND c.name = '비봉 코스';
 
 -- 진달래능선 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 1.9km)
+--   경로 2.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.9859093, 37.6403749);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.6403749,
     c.highest_longitude = 126.9859093,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 544
+    c.altitude = 544,
+    c.distance_to_highest_km = 2.77,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 40 AND c.name = '진달래능선 코스';
 
 -- 원효봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 0.9km)
+--   경로 2.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.9647982, 37.6574994);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.6574994,
     c.highest_longitude = 126.9647982,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 498
+    c.altitude = 498,
+    c.distance_to_highest_km = 2.94,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 40 AND c.name = '원효봉 코스';
 
 -- 영봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 0.9km)
+--   경로 0.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.9884284, 37.6635234);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.6635234,
     c.highest_longitude = 126.9884284,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 568
+    c.altitude = 568,
+    c.distance_to_highest_km = 0.89,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 40 AND c.name = '영봉 코스';
 
 -- 구룡 코스: 정상을 지남 (정상까지 가장 가까울 때 4m)
+--   경로 5.3km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.055611, 37.365167);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.365167,
     c.highest_longitude = 128.055611,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 5.27,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 5 AND c.name = '구룡 코스';
 
 -- 황골 코스: 정상을 지남 (정상까지 가장 가까울 때 4m)
+--   경로 3.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.055611, 37.365167);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.365167,
     c.highest_longitude = 128.055611,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.65,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 5 AND c.name = '황골 코스';
 
 -- 부곡 코스: 정상을 지남 (정상까지 가장 가까울 때 4m)
+--   경로 4.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.055611, 37.365167);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.365167,
     c.highest_longitude = 128.055611,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.59,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 5 AND c.name = '부곡 코스';
 
 -- 덕유산리조트 코스: 정상을 지남 (정상까지 가장 가까울 때 98m)
+--   경로 3.3km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.745839, 35.859067);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.859067,
     c.highest_longitude = 127.745839,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.27,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 77 AND c.name = '덕유산리조트 코스';
 
 -- 구천동 코스: 정상을 지남 (정상까지 가장 가까울 때 100m)
+--   경로 8.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.745839, 35.859067);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.859067,
     c.highest_longitude = 127.745839,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 7.96,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 77 AND c.name = '구천동 코스';
 
 -- 만물상 코스: 정상을 지남 (정상까지 가장 가까울 때 11m)
+--   경로 3.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.120825, 35.823125);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.823125,
     c.highest_longitude = 128.120825,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.88,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 88 AND c.name = '만물상 코스';
 
 -- 용기골 코스: 정상을 지남 (정상까지 가장 가까울 때 17m)
+--   경로 4.1km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.120825, 35.823125);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.823125,
     c.highest_longitude = 128.120825,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.94,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 88 AND c.name = '용기골 코스';
 
 -- 해인사 코스: 정상을 지남 (정상까지 가장 가까울 때 43m)
+--   경로 3.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.120825, 35.823125);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.823125,
     c.highest_longitude = 128.120825,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 88 AND c.name = '해인사 코스';
 
 -- 남산제일봉 1코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 5.6km)
+--   경로 2.1km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.0956137, 35.7727214);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 35.7727214,
     c.highest_longitude = 128.0956137,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1020
+    c.altitude = 1020,
+    c.distance_to_highest_km = 2.13,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 88 AND c.name = '남산제일봉 1코스';
 
 -- 남산제일봉 2코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 4.9km)
+--   경로 2.5km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.0950345, 35.7726374);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 35.7726374,
     c.highest_longitude = 128.0950345,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1028
+    c.altitude = 1028,
+    c.distance_to_highest_km = 2.48,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 88 AND c.name = '남산제일봉 2코스';
 
 -- 동학사-관음봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 1.1km)
+--   경로 4.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.2005237, 36.3519531);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.3519531,
     c.highest_longitude = 127.2005237,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 746
+    c.altitude = 746,
+    c.distance_to_highest_km = 3.96,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 53 AND c.name = '동학사-관음봉 코스';
 
 -- 관음봉-삼불봉 동학사 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 1.1km)
+--   최고점까지 5.3km, 그 뒤 3.4km를 내려감(다시 오르는 높이 0m)
 SET @highest_grid_id = ensure_grid_id(127.2080754, 36.3605109);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.3605109,
     c.highest_longitude = 127.2080754,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 755
+    c.altitude = 755,
+    c.distance_to_highest_km = 5.27,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 0
 WHERE m.code = 53 AND c.name = '관음봉-삼불봉 동학사 코스';
 
 -- 관음봉-삼불봉 갑사 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 1.1km)
+--   최고점까지 5.6km, 그 뒤 4.5km를 내려감(다시 오르는 높이 65m)
 SET @highest_grid_id = ensure_grid_id(127.2080754, 36.3605109);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.3605109,
     c.highest_longitude = 127.2080754,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 755
+    c.altitude = 755,
+    c.distance_to_highest_km = 5.59,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 65
 WHERE m.code = 53 AND c.name = '관음봉-삼불봉 갑사 코스';
 
 -- 성판악 코스: 정상을 지남 (정상까지 가장 가까울 때 5m)
+--   경로 9.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.535581, 33.360983);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 33.360983,
     c.highest_longitude = 126.535581,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 9.57,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 118 AND c.name = '성판악 코스';
 
 -- 관음사 코스: 정상을 지남 (정상까지 가장 가까울 때 2m)
+--   경로 8.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.535581, 33.360983);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 33.360983,
     c.highest_longitude = 126.535581,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 8.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 118 AND c.name = '관음사 코스';
 
 -- 영실 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 0.7km)
+--   경로 5.5km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.5233502, 33.3619197);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 33.3619197,
     c.highest_longitude = 126.5233502,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1706
+    c.altitude = 1706,
+    c.distance_to_highest_km = 3.90,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 118 AND c.name = '영실 코스';
 
 -- 어리목 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 0.7km)
+--   경로 6.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.5233502, 33.3619197);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 33.3619197,
     c.highest_longitude = 126.5233502,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1706
+    c.altitude = 1706,
+    c.distance_to_highest_km = 4.97,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 118 AND c.name = '어리목 코스';
 
 -- 돈내코 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 0.7km)
+--   경로 6.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.534022, 33.3545513);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 33.3545513,
     c.highest_longitude = 126.534022,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1609
+    c.altitude = 1609,
+    c.distance_to_highest_km = 6.58,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 118 AND c.name = '돈내코 코스';
 
 -- 어승생악 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 5.1km)
+--   경로 1.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.4893316, 33.3965624);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 33.3965624,
     c.highest_longitude = 126.4893316,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1157
+    c.altitude = 1157,
+    c.distance_to_highest_km = 0.95,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 118 AND c.name = '어승생악 코스';
 
 -- 백무동 코스: 정상을 지남 (정상까지 가장 가까울 때 30m)
+--   경로 6.3km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.7306, 35.3371);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.3371,
     c.highest_longitude = 127.7306,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 6.21,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '백무동 코스';
 
 -- 중산리 코스: 정상을 지남 (정상까지 가장 가까울 때 33m)
+--   경로 4.7km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.7306, 35.3371);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.3371,
     c.highest_longitude = 127.7306,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.70,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '중산리 코스';
 
 -- 노고단 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 18.6km)
+--   경로 2.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.5320792, 35.2936324);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 35.2936324,
     c.highest_longitude = 127.5320792,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1488
+    c.altitude = 1488,
+    c.distance_to_highest_km = 2.94,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '노고단 코스';
 
 -- 반야봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 14.6km)
+--   경로 7.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.5694029, 35.3164174);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 35.3164174,
     c.highest_longitude = 127.5694029,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1719
+    c.altitude = 1719,
+    c.distance_to_highest_km = 7.78,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '반야봉 코스';
 
 -- 뱀사골계곡 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 12.9km)
+--   경로 8.3km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.5842517, 35.3091137);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 35.3091137,
     c.highest_longitude = 127.5842517,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1315
+    c.altitude = 1315,
+    c.distance_to_highest_km = 8.27,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '뱀사골계곡 코스';
 
 -- 거림 코스: 정상을 지남 (정상까지 가장 가까울 때 12m)
+--   경로 10.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.7306, 35.3371);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.3371,
     c.highest_longitude = 127.7306,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 9.99,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '거림 코스';
 
 -- 바래봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 16.8km)
+--   경로 4.1km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.5761541, 35.4216012);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 35.4216012,
     c.highest_longitude = 127.5761541,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1172
+    c.altitude = 1172,
+    c.distance_to_highest_km = 4.03,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '바래봉 코스';
 
 -- 성-중 종주코스: 정상을 지남 (정상까지 가장 가까울 때 34m)
+--   최고점까지 25.7km, 그 뒤 4.7km를 내려감(다시 오르는 높이 0m)
 SET @highest_grid_id = ensure_grid_id(127.7306, 35.3371);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.3371,
     c.highest_longitude = 127.7306,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 25.74,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 0
 WHERE m.code = 86 AND c.name = '성-중 종주코스';
 
 -- 주봉-용추협곡 코스: 정상을 지남 (정상까지 가장 가까울 때 31m)
+--   최고점까지 3.1km, 그 뒤 8.0km를 내려감(다시 오르는 높이 101m)
 SET @highest_grid_id = ensure_grid_id(129.1627, 36.3895);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.3895,
     c.highest_longitude = 129.1627,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.10,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 101
 WHERE m.code = 105 AND c.name = '주봉-용추협곡 코스';
 
 -- 증심사 코스: 정상을 지남 (정상까지 가장 가까울 때 198m)
+--   경로 6.1km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.0089, 35.124);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.124,
     c.highest_longitude = 127.0089,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 6.11,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 65 AND c.name = '증심사 코스';
 
 -- 증심사 중봉 코스: 정상을 지남 (정상까지 가장 가까울 때 196m)
+--   경로 5.7km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.0089, 35.124);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.124,
     c.highest_longitude = 127.0089,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 5.74,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 65 AND c.name = '증심사 중봉 코스';
 
 -- 원효분소 코스: 정상을 지남 (정상까지 가장 가까울 때 196m)
+--   경로 4.2km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.0089, 35.124);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.124,
     c.highest_longitude = 127.0089,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.24,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 65 AND c.name = '원효분소 코스';
 
 -- 수만리 장불재 코스: 정상을 지남 (정상까지 가장 가까울 때 198m)
+--   경로 3.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.0089, 35.124);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.124,
     c.highest_longitude = 127.0089,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.00,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 65 AND c.name = '수만리 장불재 코스';
 
 -- 신선봉 코스: 정상을 지남 (정상까지 가장 가까울 때 6m)
+--   경로 5.2km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.88919, 35.47832);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.47832,
     c.highest_longitude = 126.88919,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 5.18,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 75 AND c.name = '신선봉 코스';
 
 -- 신선봉-까치봉 코스: 정상을 지남 (정상까지 가장 가까울 때 6m)
+--   최고점까지 6.1km, 그 뒤 3.0km를 내려감(다시 오르는 높이 0m)
 SET @highest_grid_id = ensure_grid_id(126.88919, 35.47832);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 35.47832,
     c.highest_longitude = 126.88919,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 6.11,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 0
 WHERE m.code = 75 AND c.name = '신선봉-까치봉 코스';
 
 -- 비로봉 코스: 정상을 지남 (정상까지 가장 가까울 때 72m)
+--   경로 3.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.5431, 37.7941);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.7941,
     c.highest_longitude = 128.5431,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.03,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 3 AND c.name = '비로봉 코스';
 
 -- 비로봉-상왕봉 코스: 정상을 지남 (정상까지 가장 가까울 때 72m)
+--   최고점까지 3.0km, 그 뒤 8.4km를 내려감(다시 오르는 높이 99m)
 SET @highest_grid_id = ensure_grid_id(128.5431, 37.7941);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.7941,
     c.highest_longitude = 128.5431,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.04,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 99
 WHERE m.code = 3 AND c.name = '비로봉-상왕봉 코스';
 
 -- 노인봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 6.7km)
+--   경로 3.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.6397744, 37.7823671);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.7823671,
     c.highest_longitude = 128.6397744,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1327
+    c.altitude = 1327,
+    c.distance_to_highest_km = 3.91,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 3 AND c.name = '노인봉 코스';
 
 -- 선재길 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 2.2km)
+--   경로 9.2km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.5671677, 37.7872341);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.7872341,
     c.highest_longitude = 128.5671677,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 864
+    c.altitude = 864,
+    c.distance_to_highest_km = 9.19,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 3 AND c.name = '선재길 코스';
 
 -- 소금강산 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 8.6km)
+--   경로 8.7km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.6397331, 37.7826514);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 37.7826514,
     c.highest_longitude = 128.6397331,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1327
+    c.altitude = 1327,
+    c.distance_to_highest_km = 8.67,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 3 AND c.name = '소금강산 코스';
 
 -- 오색 코스: 정상을 지남 (정상까지 가장 가까울 때 76m)
+--   경로 4.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.465222, 38.119169);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 38.119169,
     c.highest_longitude = 128.465222,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.58,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 1 AND c.name = '오색 코스';
 
 -- 한계령 코스: 정상을 지남 (정상까지 가장 가까울 때 6m)
+--   경로 7.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.465222, 38.119169);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 38.119169,
     c.highest_longitude = 128.465222,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 7.57,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 1 AND c.name = '한계령 코스';
 
 -- 소공원 코스: 정상을 지남 (정상까지 가장 가까울 때 6m)
+--   경로 10.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.465222, 38.119169);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 38.119169,
     c.highest_longitude = 128.465222,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 9.97,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 1 AND c.name = '소공원 코스';
 
 -- 토왕성폭포 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 5.6km)
+--   경로 2.4km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.4987293, 38.1619857);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 38.1619857,
     c.highest_longitude = 128.4987293,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 456
+    c.altitude = 456,
+    c.distance_to_highest_km = 2.43,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 1 AND c.name = '토왕성폭포 코스';
 
 -- 울산바위 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 6.4km)
+--   경로 3.7km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.4746319, 38.194169);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 38.194169,
     c.highest_longitude = 128.4746319,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 772
+    c.altitude = 772,
+    c.distance_to_highest_km = 3.62,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 1 AND c.name = '울산바위 코스';
 
 -- 북설악 성인대 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 10.9km)
+--   최고점까지 1.5km, 그 뒤 2.2km를 내려감(다시 오르는 높이 26m)
 SET @highest_grid_id = ensure_grid_id(128.4579517, 38.2194173);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 38.2194173,
     c.highest_longitude = 128.4579517,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 645
+    c.altitude = 645,
+    c.distance_to_highest_km = 1.52,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 26
 WHERE m.code = 1 AND c.name = '북설악 성인대 코스';
 
 -- 소공원-공룡능선 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 1.7km)
+--   최고점까지 5.9km, 그 뒤 11.6km를 내려감(다시 오르는 높이 380m)
 SET @highest_grid_id = ensure_grid_id(128.4380277, 38.1594475);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 38.1594475,
     c.highest_longitude = 128.4380277,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1261
+    c.altitude = 1261,
+    c.distance_to_highest_km = 5.93,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 380
 WHERE m.code = 1 AND c.name = '소공원-공룡능선 코스';
 
 -- 귀때기청봉-장수대 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 4.8km)
+--   최고점까지 3.6km, 그 뒤 8.0km를 내려감(다시 오르는 높이 209m)
 SET @highest_grid_id = ensure_grid_id(128.3983148, 38.1206764);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 38.1206764,
     c.highest_longitude = 128.3983148,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1564
+    c.altitude = 1564,
+    c.distance_to_highest_km = 3.56,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 209
 WHERE m.code = 1 AND c.name = '귀때기청봉-장수대 코스';
 
 -- 백담사 코스: 정상을 지남 (정상까지 가장 가까울 때 6m)
+--   경로 18.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.465222, 38.119169);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 38.119169,
     c.highest_longitude = 128.465222,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 18.75,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 1 AND c.name = '백담사 코스';
 
 -- 어의곡 코스: 정상을 지남 (정상까지 가장 가까울 때 22m)
+--   경로 5.4km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.4844, 36.9574);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.9574,
     c.highest_longitude = 128.4844,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 5.38,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 107 AND c.name = '어의곡 코스';
 
 -- 천동계곡 코스: 정상을 지남 (정상까지 가장 가까울 때 20m)
+--   경로 5.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.4844, 36.9574);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.9574,
     c.highest_longitude = 128.4844,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 5.79,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 107 AND c.name = '천동계곡 코스';
 
 -- 삼가동 코스: 정상을 지남 (정상까지 가장 가까울 때 24m)
+--   경로 4.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.4844, 36.9574);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.9574,
     c.highest_longitude = 128.4844,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.91,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 107 AND c.name = '삼가동 코스';
 
 -- 희방사 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 3.3km)
+--   경로 3.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.4606715, 36.9341555);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.9341555,
     c.highest_longitude = 128.4606715,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1368
+    c.altitude = 1368,
+    c.distance_to_highest_km = 3.57,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 107 AND c.name = '희방사 코스';
 
 -- 죽령 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 3.3km)
+--   경로 6.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.460554, 36.9341941);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.9341941,
     c.highest_longitude = 128.460554,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1368
+    c.altitude = 1368,
+    c.distance_to_highest_km = 6.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 107 AND c.name = '죽령 코스';
 
 -- 초암사 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 2.1km)
+--   경로 4.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.5065748, 36.9731056);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.9731056,
     c.highest_longitude = 128.5065748,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1410
+    c.altitude = 1410,
+    c.distance_to_highest_km = 4.76,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 107 AND c.name = '초암사 코스';
 
 -- 화북-법주사 코스: 정상을 지남 (정상까지 가장 가까울 때 2m)
+--   최고점까지 6.6km, 그 뒤 6.4km를 내려감(다시 오르는 높이 0m)
 SET @highest_grid_id = ensure_grid_id(127.870856, 36.543286);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.543286,
     c.highest_longitude = 127.870856,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 6.61,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 0
 WHERE m.code = 57 AND c.name = '화북-법주사 코스';
 
 -- 법주사 왕복코스: 정상을 지남 (정상까지 가장 가까울 때 2m)
+--   최고점까지 9.9km, 그 뒤 6.4km를 내려감(다시 오르는 높이 0m)
 SET @highest_grid_id = ensure_grid_id(127.870856, 36.543286);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.543286,
     c.highest_longitude = 127.870856,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 9.88,
+    c.descends_along_route = TRUE,
+    c.descent_climb_m = 0
 WHERE m.code = 57 AND c.name = '법주사 왕복코스';
 
 -- 화북 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 2.6km)
+--   경로 3.2km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.8623087, 36.5672448);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.5672448,
     c.highest_longitude = 127.8623087,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 1003
+    c.altitude = 1003,
+    c.distance_to_highest_km = 3.18,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 57 AND c.name = '화북 코스';
 
 -- 도화리 코스: 정상을 지남 (정상까지 가장 가까울 때 15m)
+--   경로 2.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.870856, 36.543286);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.543286,
     c.highest_longitude = 127.870856,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 2.94,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 57 AND c.name = '도화리 코스';
 
 -- 세조길 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 1.7km)
+--   경로 3.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(127.8523134, 36.5515466);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.5515466,
     c.highest_longitude = 127.8523134,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 503
+    c.altitude = 503,
+    c.distance_to_highest_km = 3.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 57 AND c.name = '세조길 코스';
 
 -- 유일사 코스: 정상을 지남 (정상까지 가장 가까울 때 38m)
+--   경로 3.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.9161, 37.0964);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.0964,
     c.highest_longitude = 128.9161,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.85,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 7 AND c.name = '유일사 코스';
 
 -- 당골 코스: 정상을 지남 (정상까지 가장 가까울 때 66m)
+--   경로 4.7km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.9161, 37.0964);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 37.0964,
     c.highest_longitude = 128.9161,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.74,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 7 AND c.name = '당골 코스';
 
 -- 천황사 코스: 정상을 지남 (정상까지 가장 가까울 때 7m)
+--   경로 2.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.7041, 34.7667);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 34.7667,
     c.highest_longitude = 126.7041,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 2.81,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 62 AND c.name = '천황사 코스';
 
 -- 산성대 코스: 정상을 지남 (정상까지 가장 가까울 때 6m)
+--   경로 3.6km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.7041, 34.7667);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 34.7667,
     c.highest_longitude = 126.7041,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.58,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 62 AND c.name = '산성대 코스';
 
 -- 경포대 코스: 정상을 지남 (정상까지 가장 가까울 때 8m)
+--   경로 2.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.7041, 34.7667);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 34.7667,
     c.highest_longitude = 126.7041,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 2.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 62 AND c.name = '경포대 코스';
 
 -- 도갑사 코스: 정상을 지남 (정상까지 가장 가까울 때 13m)
+--   경로 5.1km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(126.7041, 34.7667);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 34.7667,
     c.highest_longitude = 126.7041,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 5.07,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 62 AND c.name = '도갑사 코스';
 
 -- 보덕암 코스: 정상을 지남 (정상까지 가장 가까울 때 13m)
+--   경로 2.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.105736, 36.886114);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.886114,
     c.highest_longitude = 128.105736,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 2.84,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 59 AND c.name = '보덕암 코스';
 
 -- 동창교 코스: 정상을 지남 (정상까지 가장 가까울 때 14m)
+--   경로 3.9km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.105736, 36.886114);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.886114,
     c.highest_longitude = 128.105736,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.85,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 59 AND c.name = '동창교 코스';
 
 -- 덕주사 코스: 정상을 지남 (정상까지 가장 가까울 때 14m)
+--   경로 4.4km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.105736, 36.886114);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.886114,
     c.highest_longitude = 128.105736,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 4.39,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 59 AND c.name = '덕주사 코스';
 
 -- 신륵사 코스: 정상을 지남 (정상까지 가장 가까울 때 14m)
+--   경로 3.2km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.105736, 36.886114);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = TRUE,
     c.highest_latitude = 36.886114,
     c.highest_longitude = 128.105736,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = m.altitude
+    c.altitude = m.altitude,
+    c.distance_to_highest_km = 3.24,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 59 AND c.name = '신륵사 코스';
 
 -- 제비봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 14.0km)
+--   경로 2.0km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.2703759, 36.9217066);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.9217066,
     c.highest_longitude = 128.2703759,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 715
+    c.altitude = 715,
+    c.distance_to_highest_km = 1.97,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 59 AND c.name = '제비봉 코스';
 
 -- 악어봉 코스: 정상을 지나지 않음 (정상까지 가장 가까울 때 6.4km)
+--   경로 0.8km를 올라 같은 길로 내려옴
 SET @highest_grid_id = ensure_grid_id(128.0443475, 36.9180316);
 UPDATE course c JOIN mountain m ON m.id = c.mountain_id
 SET c.passes_summit = FALSE,
     c.highest_latitude = 36.9180316,
     c.highest_longitude = 128.0443475,
     c.highest_grid_id = @highest_grid_id,
-    c.altitude = 416
+    c.altitude = 416,
+    c.distance_to_highest_km = 0.85,
+    c.descends_along_route = FALSE,
+    c.descent_climb_m = 0
 WHERE m.code = 59 AND c.name = '악어봉 코스';
