@@ -50,6 +50,8 @@ public class ForecastService {
     private static final double EARTH_RADIUS_KM = 6371.0088;
     private static final double ASCENT_SPEED_KMH = 2.0;
     private static final double DESCENT_SPEED_KMH = 3.0;
+    // 하산 길에서 다시 오르는 높이에 드는 시간. 독일 등산 시간 기준(DIN 33466)의 오르막 시간당 300m를 쓴다.
+    private static final double CLIMB_METERS_PER_HOUR = 300.0;
     private static final long MAX_FORECAST_GAP_HOURS = 3;
 
     private final ForecastJpaRepository forecastJpaRepository;
@@ -246,8 +248,9 @@ public class ForecastService {
         LocalDateTime descentAt = arrivalAt.plusMinutes(hikingTime.descentMinutes());
 
         GridEntity surfaceGrid = findSurfaceGrid(coursePoints, mountain);
-        GridEntity summitGrid = findSummitGrid(coursePoints, mountain);
-        List<Integer> gridIds = Stream.of(surfaceGrid, summitGrid)
+        GridEntity summitGrid = findSummitGrid(course, coursePoints, mountain);
+        GridEntity descentGrid = findDescentGrid(course, coursePoints, surfaceGrid);
+        List<Integer> gridIds = Stream.of(surfaceGrid, summitGrid, descentGrid)
                 .filter(Objects::nonNull)
                 .map(GridEntity::getId)
                 .distinct()
@@ -259,6 +262,7 @@ public class ForecastService {
 
         List<ForecastEntity> surfaceForecasts = filterByGrid(allForecasts, surfaceGrid);
         List<ForecastEntity> summitForecasts = filterByGrid(allForecasts, summitGrid);
+        List<ForecastEntity> descentForecasts = filterByGrid(allForecasts, descentGrid);
         List<ForecastEntity> orderedForecasts = allForecasts.stream()
                 .sorted(Comparator.comparing(ForecastEntity::getDateTime))
                 .toList();
@@ -270,7 +274,7 @@ public class ForecastService {
 
         ForecastEntity startForecast = findForecastAtOrAfter(surfaceForecasts, startAt);
         ForecastEntity arrivalForecast = findForecastAtOrAfter(summitForecasts, arrivalAt);
-        ForecastEntity descentForecast = findForecastAtOrAfter(surfaceForecasts, descentAt);
+        ForecastEntity descentForecast = findForecastAtOrAfter(descentForecasts, descentAt);
         SunTime sunTime = calculateSunTime(mountain, startAt.toLocalDate());
         DailyTemperatureEntity dailyTemperature = findDailyTemperature(surfaceGrid, startAt.toLocalDate()).orElse(null);
 
@@ -463,6 +467,23 @@ public class ForecastService {
             );
         }
 
+        // 순환·종주 코스는 최고점까지 오르고, 최고점 뒤 남은 경로로 내려간다.
+        // 남은 경로에서 능선을 다시 오르는 높이만큼 하산 시간을 더한다.
+        if (Boolean.TRUE.equals(course.getDescendsAlongRoute())
+                && course.getDistanceToHighestKm() != null
+                && course.getDistanceToHighestKm() > 0.0
+                && course.getDistanceToHighestKm() < distanceKm) {
+            double ascentKm = course.getDistanceToHighestKm();
+            double descentKm = distanceKm - ascentKm;
+            int climbMeters = course.getDescentClimbMeters() == null ? 0 : course.getDescentClimbMeters();
+            double descentHours = descentKm / DESCENT_SPEED_KMH + climbMeters / CLIMB_METERS_PER_HOUR;
+            return new HikingTime(
+                    Math.max(1L, Math.round(ascentKm / ASCENT_SPEED_KMH * 60.0)),
+                    Math.max(1L, Math.round(descentHours * 60.0))
+            );
+        }
+
+        // 그 밖의 코스는 경로 전체가 오르는 길이고, 같은 길로 내려온다.
         long arrivalMinutes = Math.max(1L, Math.round(distanceKm / ASCENT_SPEED_KMH * 60.0));
         long descentMinutes = Math.max(1L, Math.round(distanceKm / DESCENT_SPEED_KMH * 60.0));
         return new HikingTime(arrivalMinutes, descentMinutes);
@@ -507,7 +528,23 @@ public class ForecastService {
                 .orElse(mountain.getGridEntity());
     }
 
-    private GridEntity findSummitGrid(List<CoursePointEntity> points, MountainEntity mountain) {
+    // 하산 카드는 내려와 닿는 곳의 구역을 쓴다. 순환·종주 코스는 경로 끝, 나머지는 출발점이다.
+    private GridEntity findDescentGrid(CourseEntity course, List<CoursePointEntity> points, GridEntity surfaceGrid) {
+        if (!Boolean.TRUE.equals(course.getDescendsAlongRoute())) {
+            return surfaceGrid;
+        }
+        return points.stream()
+                .map(CoursePointEntity::getGridEntity)
+                .filter(Objects::nonNull)
+                .reduce((previous, current) -> current)
+                .orElse(surfaceGrid);
+    }
+
+    // 정상 카드는 코스의 최고점 구역을 쓴다. 정상을 지나는 코스는 그 최고점이 정상이다.
+    private GridEntity findSummitGrid(CourseEntity course, List<CoursePointEntity> points, MountainEntity mountain) {
+        if (course.getHighestGridEntity() != null) {
+            return course.getHighestGridEntity();
+        }
         if (mountain.getGridEntity() != null) {
             return mountain.getGridEntity();
         }
