@@ -426,7 +426,8 @@ const controlsClass = css`
 
   @media (max-width: 520px) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* 날짜 버튼 3개는 더 줄지 않으므로 필요한 폭을 먼저 주고, 남는 폭을 시간 칸이 쓴다. */
+    grid-template-columns: auto minmax(0, 1fr);
     width: 100%;
   }
 `;
