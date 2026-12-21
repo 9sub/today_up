@@ -29,6 +29,9 @@ today-up:
       chained-forecast-cron: ${WORKER_CHAINED_FORECAST_CRON:0 2 2,5,8,11,14,17,20,23 * * *}
       ultra-short-forecast-cron: ${WORKER_ULTRA_SHORT_FORECAST_CRON:0 5,15,25,35,45,55 * * * *}
       zone: ${WORKER_SCHEDULING_ZONE:Asia/Seoul}
+    warning:
+      collect-interval: ${WORKER_WARNING_COLLECT_INTERVAL:PT5M}
+      region-check-interval: ${WORKER_WARNING_REGION_CHECK_INTERVAL:PT24H}
 
 kma:
   api:
