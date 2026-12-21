@@ -848,6 +848,11 @@ const routeLineClass = css`
   padding: 0.15rem 0 0.05rem;
   box-sizing: border-box;
 
+  /* 높이가 정해지지 않은 폭에서는 카드를 위아래로 미는 만큼 자리를 비워 둔다. */
+  @media (max-width: 900px) {
+    padding: 2.25rem 0 2.65rem;
+  }
+
   @media (max-width: 760px) {
     grid-template-columns: 1fr;
     padding: 0;
@@ -904,12 +909,21 @@ const weatherCardClass = css`
   }
 `;
 
+// 가로로 놓일 때만 산 모양으로 위아래로 민다. 세로로 쌓일 때 밀면 카드가 겹친다.
 const routeBaseCardClass = css`
   transform: translateY(2.65rem);
+
+  @media (max-width: 760px) {
+    transform: none;
+  }
 `;
 
 const routeSummitCardClass = css`
   transform: translateY(-2.25rem);
+
+  @media (max-width: 760px) {
+    transform: none;
+  }
 `;
 
 const markerClass = css`
