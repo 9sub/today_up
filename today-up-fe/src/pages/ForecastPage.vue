@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router';
 import { css } from '@emotion/css';
 import useCourseForecast from '../composables/useCourseForecast';
 import useApiQuery from '../composables/useApiQuery';
+import { useCourseWarnings } from '../composables/useWarnings';
+import CourseWarningBanner from '../components/CourseWarningBanner.vue';
 import bgFixed from '../assets/Bg-fixed.png';
 import { precipitationLabel, precipitationProbabilityLabel } from '../utils/precipitation';
 import { summitTemperatureGapLabel, temperatureBarHeight } from '../utils/temperatureCompare';
@@ -77,6 +79,7 @@ function roundUpToNextHalfHour(date: Date) {
 }
 
 const forecastQuery = useCourseForecast(courseId, startDateTime);
+const warningsQuery = useCourseWarnings(courseId, startDateTime);
 const courseDetailQuery = useApiQuery<CourseDetail>(
   computed(() => `/api/courses/${courseId.value}`),
   {},
@@ -283,15 +286,9 @@ function activityClass(activity: string) {
 
 const pageClass = css`
   position: relative;
-  height: calc(100dvh - 5rem);
-  overflow: hidden;
+  /* 특보 띠가 붙거나 창이 낮아도 아래 카드가 잘리지 않고 스크롤되게, 높이를 고정하지 않는다. */
+  min-height: calc(100dvh - 5rem);
   color: var(--grey-100);
-
-  @media (max-width: 900px) {
-    height: auto;
-    min-height: calc(100dvh - 5rem);
-    overflow: visible;
-  }
 `;
 
 const bgClass = css`
@@ -314,19 +311,16 @@ const shadeClass = css`
 
 const screenClass = css`
   width: min(78rem, calc(100vw - 2rem));
-  height: 100%;
+  min-height: calc(100dvh - 5rem);
   margin: 0 auto;
   padding: 0.55rem 0 0.8rem;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   box-sizing: border-box;
-  min-height: 0;
 
   @media (max-width: 900px) {
     width: min(100% - 1rem, 42rem);
-    height: auto;
-    min-height: calc(100dvh - 5rem);
     padding: 0.5rem 0 1rem;
   }
 `;
@@ -1057,6 +1051,7 @@ const precipitationRowClass = css`
     <img :class="bgClass" :src="bgFixed" alt="" />
     <div :class="shadeClass" />
     <section :class="screenClass">
+      <CourseWarningBanner :warnings="warningsQuery.data.value" :is-error="warningsQuery.isError.value" />
       <header :class="topClass">
         <div>
           <p :class="eyebrowClass">{{ mountainName }} · {{ formattedStart }}</p>
