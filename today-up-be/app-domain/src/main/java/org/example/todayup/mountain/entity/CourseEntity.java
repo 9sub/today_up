@@ -17,6 +17,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.example.todayup.grid.entity.GridEntity;
 import org.example.todayup.image.entity.ImageEntity;
 import org.example.todayup.mountain.domain.Level;
 
@@ -54,4 +55,27 @@ public class CourseEntity {
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "image_id")
     private ImageEntity imageEntity;
+
+    // 코스에서 가장 높은 지점. 경로가 정상 500m 안을 지나면 정상 좌표다.
+    // tools/build_course_highest_points.py가 미리 계산해 initdb에 넣는다.
+    private Double highestLatitude;
+
+    private Double highestLongitude;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "highest_grid_id")
+    private GridEntity highestGridEntity;
+
+    private Boolean passesSummit;
+
+    // 출발부터 최고점까지 경로 거리(km).
+    private Double distanceToHighestKm;
+
+    // 경로가 최고점 뒤에 산 아래로 내려가면 true(순환·종주 코스). 그 남은 경로가 하산 길이다.
+    // false면 경로 전체가 오르는 길이고 같은 길로 내려온다.
+    private Boolean descendsAlongRoute;
+
+    // 최고점 뒤 하산 길에서 다시 오르는 높이(m). 능선을 오르내리는 만큼 하산이 길어진다.
+    @Column(name = "descent_climb_m")
+    private Integer descentClimbMeters;
 }
