@@ -237,15 +237,38 @@ public class ForecastService {
         );
     }
 
+    /** 예보를 찾지 않고 산행 시각만 구한다. */
+    @Transactional(readOnly = true)
+    public HikingSchedule getHikingSchedule(Long courseId, LocalDateTime startDateTime) {
+        CourseEntity course = courseJpaRepository.findById(courseId)
+                .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
+        return createHikingSchedule(
+                course,
+                coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(courseId),
+                startDateTime
+        );
+    }
+
+    private HikingSchedule createHikingSchedule(
+            CourseEntity course,
+            List<CoursePointEntity> coursePoints,
+            LocalDateTime startDateTime
+    ) {
+        LocalDateTime startAt = normalizeStartDateTime(startDateTime);
+        HikingTime hikingTime = estimateHikingTime(course, coursePoints);
+        LocalDateTime arrivalAt = startAt.plusMinutes(hikingTime.arrivalMinutes());
+        return new HikingSchedule(startAt, arrivalAt, arrivalAt.plusMinutes(hikingTime.descentMinutes()));
+    }
+
     private CourseForecastContext createCourseForecastContext(Long courseId, LocalDateTime startDateTime) {
         CourseEntity course = courseJpaRepository.findById(courseId)
                 .orElseThrow(() -> new TodayUpException(MountainExceptionCode.COURSE_NOT_FOUND));
         MountainEntity mountain = course.getMountainEntity();
-        LocalDateTime startAt = normalizeStartDateTime(startDateTime);
         List<CoursePointEntity> coursePoints = coursePointJpaRepository.findAllByCourseEntityIdOrderByIdAsc(courseId);
-        HikingTime hikingTime = estimateHikingTime(course, coursePoints);
-        LocalDateTime arrivalAt = startAt.plusMinutes(hikingTime.arrivalMinutes());
-        LocalDateTime descentAt = arrivalAt.plusMinutes(hikingTime.descentMinutes());
+        HikingSchedule schedule = createHikingSchedule(course, coursePoints, startDateTime);
+        LocalDateTime startAt = schedule.startAt();
+        LocalDateTime arrivalAt = schedule.arrivalAt();
+        LocalDateTime descentAt = schedule.descentAt();
 
         GridEntity surfaceGrid = findSurfaceGrid(coursePoints, mountain);
         GridEntity summitGrid = findSummitGrid(course, coursePoints, mountain);
