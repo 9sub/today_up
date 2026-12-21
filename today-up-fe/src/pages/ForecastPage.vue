@@ -6,6 +6,7 @@ import useCourseForecast from '../composables/useCourseForecast';
 import useApiQuery from '../composables/useApiQuery';
 import bgFixed from '../assets/Bg-fixed.png';
 import { precipitationLabel, precipitationProbabilityLabel } from '../utils/precipitation';
+import { createTemperatureScale, summitTemperatureGapLabel, temperaturePosition } from '../utils/temperatureScale';
 
 interface CourseDetail {
   id: number;
@@ -179,8 +180,32 @@ const displayCards = computed(() => [
 ]);
 const surfaceCard = computed(() => data.value?.startCard ?? null);
 const summitCard = computed(() => data.value?.arrivalCard ?? null);
-const surfaceTempHeight = computed(() => surfaceCard.value ? temperatureHeight(surfaceCard.value.temperature) : 16);
-const summitTempHeight = computed(() => summitCard.value ? temperatureHeight(summitCard.value.temperature) : 16);
+const temperaturePoints = computed(() => {
+  const points = [
+    { key: 'surface', name: '산 아래', temperature: surfaceCard.value?.temperature },
+    { key: 'summit', name: '정상', temperature: summitCard.value?.temperature },
+  ].filter((point): point is { key: string; name: string; temperature: number } => point.temperature != null);
+  const scale = createTemperatureScale(points.map((point) => point.temperature));
+  if (!scale) return null;
+  return {
+    scale,
+    points: points.map((point) => ({ ...point, left: temperaturePosition(point.temperature, scale) })),
+  };
+});
+const temperatureGap = computed(() => {
+  if (!data.value) return '--';
+  if (!surfaceCard.value || !summitCard.value) return NO_DATA;
+  return summitTemperatureGapLabel(surfaceCard.value.temperature, summitCard.value.temperature);
+});
+const temperatureGapStyle = computed(() => {
+  const lefts = temperaturePoints.value?.points.map((point) => point.left) ?? [];
+  if (lefts.length < 2) return null;
+  const left = Math.min(...lefts);
+  return { left: `${left}%`, width: `${Math.max(...lefts) - left}%` };
+});
+const compareTimes = computed(() => data.value
+  ? ` · 산 아래 ${formatHour(data.value.startDateTime)}, 정상 ${formatHour(data.value.arrivalDateTime)}`
+  : '');
 const surfaceWindWidth = computed(() => surfaceCard.value ? windWidth(surfaceCard.value.windSpeed) : 12);
 const summitWindWidth = computed(() => summitCard.value ? windWidth(summitCard.value.windSpeed) : 12);
 const recommendation = computed(() => {
@@ -259,13 +284,6 @@ function formatLocalTime(date: Date) {
 
 function windWidth(windSpeed: number) {
   return Math.min(100, Math.max(12, Math.round((windSpeed / 12) * 100)));
-}
-
-function temperatureHeight(temperature: number) {
-  const minTemperature = -15;
-  const maxTemperature = 35;
-  const ratio = (temperature - minTemperature) / (maxTemperature - minTemperature);
-  return Math.min(100, Math.max(16, Math.round(ratio * 100)));
 }
 
 function activityClass(activity: string) {
@@ -729,31 +747,70 @@ const barChartClass = css`
   }
 `;
 
-const barsClass = css`
-  height: 5.8rem;
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  gap: 1.1rem;
-  border-bottom: 1px solid var(--grey-opacity-white-80);
+const tempGapClass = css`
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--grey-100);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-weight: var(--font-weight-bold);
+`;
 
-  @media (max-width: 900px) {
-    height: 5rem;
+const tempScaleClass = css`
+  margin-top: 0.3rem;
+  height: 4.9rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  color: var(--grey-80);
+  font-size: var(--font-size-caption);
+  line-height: 1;
+`;
+
+const tempTrackClass = css`
+  position: relative;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--grey-opacity-white-80);
+`;
+
+const tempGapLineClass = css`
+  position: absolute;
+  inset-block: 0;
+  background: var(--grey-100);
+`;
+
+const tempPointClass = css`
+  position: absolute;
+  top: 50%;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--grey-0);
+`;
+
+const tempLabelClass = css`
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+
+  strong {
+    margin-left: 0.28rem;
+    color: var(--grey-100);
+    font-size: 1.05rem;
+    font-weight: var(--font-weight-bold);
   }
 `;
 
-const barClass = css`
-  width: 2.95rem;
-  min-height: 1.25rem;
-  border-radius: 0.42rem 0.42rem 0 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 0.24rem;
-  box-sizing: border-box;
-  color: var(--grey-0);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-bold);
+// 두 온도가 가까워도 글자가 겹치지 않게 산 아래는 선 위, 정상은 선 아래에 적는다.
+const surfaceLabelClass = css`
+  bottom: 0.75rem;
+`;
+
+const summitLabelClass = css`
+  top: 0.75rem;
 `;
 
 const surfaceBarClass = css`
@@ -762,20 +819,6 @@ const surfaceBarClass = css`
 
 const summitBarClass = css`
   background: var(--primary-normal);
-`;
-
-const chartLabelsClass = css`
-  margin-top: 0.34rem;
-  display: flex;
-  justify-content: center;
-  gap: 1.1rem;
-  color: var(--grey-80);
-  font-size: var(--font-size-caption);
-
-  span {
-    width: 2.95rem;
-    text-align: center;
-  }
 `;
 
 const windRowsClass = css`
@@ -1109,20 +1152,30 @@ const precipitationRowClass = css`
             <div :class="panelTitleClass">
               <div>
                 <h2>{{ mountainName === 'TODAY UP' ? '산' : mountainName }} 정상 · 산 아래 비교</h2>
-                <p>{{ courseName === '산행 예보' ? '선택 코스' : courseName }} 기준 온도와 바람</p>
+                <p>{{ courseName === '산행 예보' ? '선택 코스' : courseName }} 기준{{ compareTimes }}</p>
               </div>
             </div>
 
             <div :class="chartClass">
               <div :class="barChartClass">
                 <p>기온</p>
-                <div :class="barsClass">
-                  <div :class="[barClass, surfaceBarClass]" :style="{ height: `${surfaceTempHeight}%` }">{{ surfaceCard ? `${surfaceCard.temperature}°` : '--' }}</div>
-                  <div :class="[barClass, summitBarClass]" :style="{ height: `${summitTempHeight}%` }">{{ summitCard ? `${summitCard.temperature}°` : '--' }}</div>
-                </div>
-                <div :class="chartLabelsClass">
-                  <span>산 아래</span>
-                  <span>정상</span>
+                <strong :class="tempGapClass">{{ temperatureGap }}</strong>
+                <div v-if="temperaturePoints" :class="tempScaleClass">
+                  <span>{{ temperaturePoints.scale.min }}°</span>
+                  <div :class="tempTrackClass">
+                    <div v-if="temperatureGapStyle" :class="tempGapLineClass" :style="temperatureGapStyle" />
+                    <template v-for="point in temperaturePoints.points" :key="point.key">
+                      <div
+                        :class="[tempPointClass, point.key === 'summit' ? summitBarClass : surfaceBarClass]"
+                        :style="{ left: `${point.left}%` }"
+                      />
+                      <span
+                        :class="[tempLabelClass, point.key === 'summit' ? summitLabelClass : surfaceLabelClass]"
+                        :style="{ left: `${point.left}%` }"
+                      >{{ point.name }}<strong>{{ point.temperature }}°</strong></span>
+                    </template>
+                  </div>
+                  <span>{{ temperaturePoints.scale.max }}°</span>
                 </div>
               </div>
 
