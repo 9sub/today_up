@@ -14,11 +14,6 @@ export interface MountainData {
         precipitationProbability?: number | null;
         humidity: number;
     } | null;
-    safetyAlert?: {
-        type: string;
-        level: string;
-        message: string;
-    };
 }
 
 export interface MountainCourse {

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { css } from '@emotion/css';
 import BaseSearchBar from '../components/BaseSearchBar.vue';
 import MountainCard from '../components/MountainCard.vue';
 import useMountainsData from '../composables/useMountainsData';
 import useCoursesData from '../composables/useCoursesData';
+import { useCurrentWarnings } from '../composables/useWarnings';
 import { refactorCoursesDataToOptions, refactorMountainDataToOptions } from '../utils/utils';
 import bg from '../assets/bg.png';
 
@@ -19,12 +20,17 @@ const flippedCardId = ref<number | null>(null);
 
 const mountainsQuery = useMountainsData();
 const coursesQuery = useCoursesData(selectedMountainId);
-const alerts = ref<{ area: string; type: string; level: string; message: string }[]>([]);
+const warningsQuery = useCurrentWarnings();
 
-const mountains = computed(() => (mountainsQuery.data.value ?? []).map((mountain) => ({
-  ...mountain,
-  safetyAlert: alerts.value.find((alert) => alert.area.includes(mountain.mountainName) || mountain.mountainName.includes(alert.area)),
-})));
+const mountains = computed(() => mountainsQuery.data.value ?? []);
+// 특보를 확인하지 못했으면 null이다. 빈 목록은 "특보 없음"이라는 뜻이다.
+const warningsByMountain = computed(() => {
+  const current = warningsQuery.data.value;
+  if (warningsQuery.isError.value || !current?.available) return null;
+  return new Map(current.mountains.map((mountain) => [mountain.mountainId, mountain.warnings]));
+});
+const warningsOf = (mountainId: number) =>
+  warningsByMountain.value ? warningsByMountain.value.get(mountainId) ?? [] : null;
 const mountainsMessage = computed(() => {
   if (mountains.value.length) return '';
   if (mountainsQuery.isPending.value) return '산 정보를 불러오는 중입니다.';
@@ -39,17 +45,6 @@ const courseOptions = computed(() => {
 
 watch(selectedMountainId, () => {
   selectedCourseId.value = 0;
-});
-
-onMounted(() => {
-  fetch('/api/dev/safety-alerts')
-    .then((res) => (res.ok ? res.json() : []))
-    .then((data) => {
-      alerts.value = Array.isArray(data) ? data : [];
-    })
-    .catch(() => {
-      alerts.value = [];
-    });
 });
 
 const weekdayOptions = [
@@ -163,6 +158,8 @@ const messageClass = css`
         v-for="mountain in mountains"
         :key="mountain.mountainId"
         v-bind="mountain"
+        :warnings="warningsOf(mountain.mountainId)"
+        :is-warnings-loading="warningsQuery.isPending.value"
         :is-hovered="activeCardId === mountain.mountainId"
         :is-dimmed="activeCardId !== null && activeCardId !== mountain.mountainId"
         @mouseenter="hoveredCardId = mountain.mountainId"

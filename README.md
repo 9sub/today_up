@@ -18,9 +18,8 @@
 - 산별 카드 UI와 산 아래/정상 날씨 요약
 - 출발일과 출발 시간 기반 코스 예보 조회
 - 시작, 정상, 하산 예상 시점별 기온, 강수, 바람, 습도 제공
-- 고도 보정 옵션을 통한 정상 예보 비교
 - Redis Stream 기반 AI 준비물 추천 비동기 처리
-- 기상 특보 목록 조회와 SSE 실시간 수신
+- 기상청 특보를 5분마다 수집해 코스가 지나는 특보구역과 산행 시간에 맞춰 표시
 - Swagger UI, Prometheus, Grafana 기반 API 문서와 모니터링
 
 ## 기술 스택
@@ -110,7 +109,7 @@ ai-packing:{courseId}:{yyyyMMdd}:{timeBucket}
 - 성공한 AI 응답만 캐시합니다.
 - fallback/static 응답은 AI 결과처럼 캐시하지 않습니다.
 - 기본 TTL은 `AI_PACKING_CACHE_TTL=PT4H`입니다.
-- 동일한 코스, 날짜, 시간대, 고도 보정 조건의 반복 요청은 외부 AI 호출 없이 캐시된 추천을 반환합니다.
+- 동일한 코스, 날짜, 시간대 조건의 반복 요청은 외부 AI 호출 없이 캐시된 추천을 반환합니다.
 
 이 방식으로 반복 요청에서 AI API 호출 수, 토큰 비용, tail latency를 줄이고, 외부 AI provider가 느리거나 불안정한 상황에서도 이미 생성된 추천을 안정적으로 재사용할 수 있습니다.
 
@@ -292,8 +291,8 @@ pnpm dev
 | `GET` | `/api/card/course/{courseId}/forecast` | 코스별 산행 예보 조회 |
 | `GET` | `/api/card/course/{courseId}/packing-recommendation` | AI 준비물 추천 조회 |
 | `GET` | `/api/card/course/{courseId}/packing-recommendation/stream` | AI 준비물 추천 SSE 스트림 |
-| `GET` | `/api/dev/safety-alerts` | 개발용 기상 특보 목록 |
-| `GET` | `/api/dev/safety-alerts/stream` | 개발용 기상 특보 SSE 스트림 |
+| `GET` | `/api/courses/{courseId}/warnings` | 산행 시간과 겹치는 기상 특보 |
+| `GET` | `/api/warnings` | 산별·지역별 현재 기상 특보 |
 
 상세 스펙은 실행 후 Swagger UI에서 확인할 수 있습니다.
 
@@ -303,7 +302,7 @@ http://localhost:18081/swagger-ui
 
 ## 데이터
 
-- `today-up-be/initdb`에는 산, 코스, 이미지, 격자 좌표 초기 적재 SQL이 있습니다.
+- `today-up-be/initdb`에는 산, 코스, 이미지, 격자 좌표, 코스별 특보구역 초기 적재 SQL이 있습니다.
 - `today-up-be/storage/mountain`에는 산 이미지가 있습니다.
 - `today-up-be/storage/course`에는 코스 SVG 이미지가 있습니다.
 - Docker Compose 실행 시 `today-up-be/storage`가 API 컨테이너의 `/app/storage`로 마운트됩니다.

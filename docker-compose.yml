@@ -207,7 +207,7 @@ services:
     image: mysql:8.4
     container_name: today-up-init-data
     restart: "no"
-    # 표와 나중에 추가된 칸(mountain.longitude, course의 최고점·하산 칸)이 생길 때까지는 아래 명령이 직접 기다린다.
+    # 표(course_warning_region 포함)와 나중에 추가된 칸(mountain.longitude, course의 최고점·하산 칸)이 생길 때까지는 아래 명령이 직접 기다린다.
     # api에 의존한다고 적으면 api를 다시 빌드할 때마다 초기 데이터가 또 들어가므로 적지 않는다.
     depends_on:
       mysql:
@@ -220,13 +220,13 @@ services:
       - -c
       - |
         for attempt in $$(seq 1 80); do
-          if mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'course', 'course_point')) + (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'todayup' AND ((table_name = 'mountain' AND column_name = 'longitude') OR (table_name = 'course' AND column_name IN ('highest_grid_id', 'distance_to_highest_km', 'descends_along_route', 'descent_climb_m'))))" | grep -q 9; then
+          if mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'course', 'course_point', 'course_warning_region')) + (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'todayup' AND ((table_name = 'mountain' AND column_name = 'longitude') OR (table_name = 'course' AND column_name IN ('highest_grid_id', 'distance_to_highest_km', 'descends_along_route', 'descent_climb_m'))))" | grep -q 10; then
             break
           fi
           echo "Waiting for backend schema creation..."
           sleep 3
         done
-        if ! mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'course', 'course_point')) + (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'todayup' AND ((table_name = 'mountain' AND column_name = 'longitude') OR (table_name = 'course' AND column_name IN ('highest_grid_id', 'distance_to_highest_km', 'descends_along_route', 'descent_climb_m'))))" | grep -q 9; then
+        if ! mysql --default-character-set=utf8mb4 -hmysql -P3306 -utodayup todayup -e "SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'todayup' AND table_name IN ('grid', 'images', 'course', 'course_point', 'course_warning_region')) + (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'todayup' AND ((table_name = 'mountain' AND column_name = 'longitude') OR (table_name = 'course' AND column_name IN ('highest_grid_id', 'distance_to_highest_km', 'descends_along_route', 'descent_climb_m'))))" | grep -q 10; then
           echo "Backend schema was not created in time." >&2
           exit 1
         fi

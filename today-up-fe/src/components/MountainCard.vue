@@ -2,9 +2,17 @@
 import { computed } from 'vue';
 import { css } from '@emotion/css';
 import type { MountainData } from '../types/mountainTypes';
+import type { Warning } from '../types/warningTypes';
 import { precipitationLabel, precipitationProbabilityLabel } from '../utils/precipitation';
+import { effectiveLabel, groupWarnings, releaseLabel } from '../utils/warnings';
+import WarningBadge from './WarningBadge.vue';
 
-const props = defineProps<MountainData & { isDimmed?: boolean; isHovered?: boolean }>();
+const props = defineProps<MountainData & {
+  isDimmed?: boolean;
+  isHovered?: boolean;
+  warnings: Warning[] | null;
+  isWarningsLoading?: boolean;
+}>();
 
 const NO_DATA = '정보 없음';
 const skyLabels: Record<string, string> = { SUNNY: '맑음', CLOUDY: '구름 많음', OVERCAST: '흐림' };
@@ -13,6 +21,23 @@ const forecastLabel = computed(() => {
   if (!metric) return `날씨 ${NO_DATA}`;
   const date = new Date(metric.dateTime);
   return `${skyLabels[metric.sky] ?? metric.sky} · ${date.getMonth() + 1}월 ${date.getDate()}일 ${date.getHours()}시 예보`;
+});
+
+const warningGroups = computed(() => groupWarnings(props.warnings ?? []));
+const firstWarning = computed(() => warningGroups.value[0]);
+const otherWarningTitles = computed(() =>
+  [...new Set(warningGroups.value.map((group) => group.title))].filter((title) => title !== firstWarning.value?.title));
+const warningBox = computed(() => {
+  if (props.isWarningsLoading) return { title: '특보 확인 중', text: '특보 정보를 불러오는 중입니다.' };
+  if (!props.warnings) return { title: '특보 확인 불가', text: '지금은 특보 정보를 확인할 수 없습니다.' };
+  const first = firstWarning.value;
+  if (!first) return { title: '특보 없음', text: '현재 이 산에 내려진 특보가 없습니다.' };
+  const [region, ...others] = first.regionNames;
+  const regions = others.length ? `${region} 외 ${others.length}곳` : region;
+  return {
+    title: [first.title, ...otherWarningTitles.value].join(' · '),
+    text: `${regions} · ${releaseLabel(first) || effectiveLabel(first)}`,
+  };
 });
 
 const cardClass = computed(() => css`
@@ -121,18 +146,31 @@ const metricClass = css`
   }
 `;
 
+const badgeClass = css`
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--grey-100);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-shadow: 0 1px 3px #000;
+`;
+
 const alertClass = computed(() => css`
   min-height: 4.4rem;
   border-radius: 0.5rem;
   padding: 0.9rem;
-  background: ${props.safetyAlert ? '#fff3cd' : 'var(--grey-98)'};
-  color: ${props.safetyAlert ? '#533f03' : 'var(--grey-50)'};
+  background: ${firstWarning.value ? '#fff3cd' : 'var(--grey-98)'};
+  color: ${firstWarning.value ? '#533f03' : 'var(--grey-50)'};
   box-sizing: border-box;
 
   strong {
     display: block;
     margin-bottom: 0.28rem;
-    color: ${props.safetyAlert ? '#533f03' : 'var(--grey-20)'};
+    color: ${firstWarning.value ? '#533f03' : 'var(--grey-20)'};
     font-weight: var(--font-weight-bold);
   }
 `);
@@ -143,6 +181,10 @@ const alertClass = computed(() => css`
     <div :class="innerClass">
       <div :class="frontClass">
         <img :class="imageClass" :src="props.mountainImageUrl" :alt="props.mountainName" />
+        <div v-if="firstWarning" :class="badgeClass">
+          <WarningBadge :warning="firstWarning" />
+          <span v-if="otherWarningTitles.length">외 {{ otherWarningTitles.length }}건</span>
+        </div>
         <div :class="contentClass">
           <h3>{{ props.mountainName }}</h3>
           <p>{{ props.mountainDescription }}</p>
@@ -177,14 +219,8 @@ const alertClass = computed(() => css`
         </div>
 
         <div :class="alertClass">
-          <template v-if="props.safetyAlert">
-            <strong>{{ props.safetyAlert.type }} {{ props.safetyAlert.level }}</strong>
-            <p>{{ props.safetyAlert.message }}</p>
-          </template>
-          <template v-else>
-            <strong>특보 없음</strong>
-            <p>현재 등록된 안전 특보가 없습니다.</p>
-          </template>
+          <strong>{{ warningBox.title }}</strong>
+          <p>{{ warningBox.text }}</p>
         </div>
       </div>
     </div>

@@ -15,6 +15,8 @@ if [[ "${1:-}" == "--generate" || "${1:-}" == "--generate-only" ]]; then
   python3 tools/build_local_init_data.py --source "$SOURCE_DIR" --repo "$ROOT_DIR"
   # 코스 자료가 바뀌었으니 코스마다 최고점도 다시 계산한다. 높이 자료를 받으려면 인터넷이 필요하다.
   python3 tools/build_course_highest_points.py --repo "$ROOT_DIR"
+  # 특보구역 연결은 읍면동 경계 파일이 따로 있어야 해서 여기서 만들지 않는다.
+  echo "코스 경로가 바뀌었으면 tools/build_course_warning_regions.py도 실행하세요. 방법은 그 파일 첫머리에 있습니다."
 
   if [[ "${1:-}" == "--generate-only" ]]; then
     exit 0
