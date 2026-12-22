@@ -44,11 +44,14 @@
 
 ### 1. 재사용성 높은 데이터 캐시
 
-![Redis 캐싱 성능 비교, 전](docs/images/performance-redis-cache-before.png)
-![Redis 캐싱 성능 비교, 후](docs/images/performance-redis-cache-after.png)
+같은 코스 예보를 101번 요청했을 때 DB 조회 횟수입니다. 위가 Redis 캐시를 껐을 때(101번), 아래가 켰을 때(1번)입니다.
 
+![Redis 캐시를 껐을 때 DB 조회 횟수, 101번](docs/images/performance-redis-cache-before.png)
+![Redis 캐시를 켰을 때 DB 조회 횟수, 1번](docs/images/performance-redis-cache-after.png)
 
-코스 예보 조회는 같은 `courseId`, `startDateTime` 조합으로 반복 요청될 가능성이 높습니다. 매 요청마다 코스, 산, 격자, 예보, 일출·일몰 데이터를 DB에서 다시 조합하면 동일한 응답을 만들기 위해 불필요한 DB 조회와 응답 생성 비용이 반복됩니다.
+네 가지 조회의 횟수가 같아 선이 하나로 겹쳐 보입니다. 조회별 횟수는 그래프 아래 표에 있습니다.
+
+코스 예보 조회는 같은 `courseId`, `startDateTime` 조합으로 반복 요청될 가능성이 높습니다. 매 요청마다 코스, 산, 격자, 예보, 하루 최저·최고기온 데이터를 DB에서 다시 조합하면 동일한 응답을 만들기 위해 불필요한 DB 조회와 응답 생성 비용이 반복됩니다.
 
 이를 줄이기 위해 Redis cache-aside 전략을 적용했습니다.
 
@@ -61,9 +64,20 @@ course-forecast:{courseId}:{startDateTime}
 1. API 요청이 들어오면 Redis에서 코스 예보 응답을 먼저 조회합니다.
 2. 캐시 hit이면 DB 조합 없이 바로 응답합니다.
 3. 캐시 miss이면 기존 로직으로 예보 응답을 생성합니다.
-4. 생성된 응답을 TTL과 함께 Redis에 저장한 뒤 반환합니다.
+4. 생성된 응답을 TTL(기본 300초)과 함께 Redis에 저장한 뒤 반환합니다.
 
-발표 자료 기준 실험에서는 Redis 캐싱 적용 전후 반복 조회 부하 지표가 약 `300ops/s`에서 `100ops/s` 수준으로 감소했습니다. 캐시 hit 구간에서는 DB repository 호출과 응답 생성 작업이 줄어들기 때문에 API와 DB의 반복 조회 부담을 낮출 수 있습니다.
+2026-12-21에 같은 코스, 같은 출발 시각의 예보를 101번(첫 요청 1번, 하나씩 20번, 20명이 동시에 80번) 요청해 비교했습니다.
+
+| | 캐시 끔 | 캐시 켬 |
+| --- | --- | --- |
+| 예보용 DB 조회 (네 가지 각각) | 101번 | 1번 |
+| MySQL `SELECT` 합계 | 717번 | 14번 |
+| 캐시 hit / miss | - | 100번 / 1번 (hit 99%) |
+| 실패한 요청 | 0번 | 0번 |
+
+캐시를 켜면 첫 요청만 DB를 읽고 나머지 100번은 Redis에 저장한 응답을 돌려줍니다. 응답 시간의 중앙값은 57ms에서 25ms로 줄었지만, 요청이 적고 서버를 새로 띄운 직후라 참고용입니다.
+
+이 결과는 모두가 같은 코스와 출발 시각을 볼 때의 값입니다. 서로 다른 코스를 보면 코스와 출발 시각마다 첫 요청은 DB를 읽습니다. 캐시는 기본으로 꺼져 있고, `REDIS_CACHE_ENABLED=true`로 켭니다. 다시 측정하는 방법은 [모니터링 문서](today-up-be/MONITORING.md#redis-cache-experiment)에 있습니다.
 
 ### 2. 캐시 스탬피드 방지
 
@@ -237,6 +251,7 @@ docker compose down -v
 | `OPENAI_API_KEY` | OpenAI API 키 |
 | `OPENAI_BASE_URL` | OpenAI 호환 API base URL |
 | `OPENAI_MODEL` | AI 준비물 추천 모델 |
+| `REDIS_CACHE_ENABLED` | 코스 예보 Redis 캐시 사용 여부. 기본값 `false` |
 | `AI_PACKING_CACHE_TTL` | AI 준비물 추천 Redis 캐시 TTL. 기본값 `PT4H` |
 | `JWT_SECRET_KEY` | JWT 서명 키 |
 | `GRAFANA_ADMIN_USER` | Grafana 관리자 계정 |
