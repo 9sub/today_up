@@ -232,7 +232,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -269,7 +269,12 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "custom": {
+            "axisSoftMax": 120,
+            "showPoints": "always"
+          },
+          "min": 0,
+          "unit": "short"
         },
         "overrides": []
       },
@@ -282,7 +287,10 @@
       "id": 7,
       "options": {
         "legend": {
-          "displayMode": "list",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
           "placement": "bottom"
         },
         "tooltip": {
@@ -292,11 +300,11 @@
       },
       "targets": [
         {
-          "expr": "sum by (repository, method) (increase(spring_data_repository_invocations_seconds_count{job=\"today-up-api\", repository=~\"CourseJpaRepository|CoursePointJpaRepository|ForecastJpaRepository|DailyTemperatureJpaRepository\", method=~\"findById|findAllByCourseEntityIdOrderByIdAsc|findAllByGridEntityIdInAndTypeOrderByDateTimeAsc|findFirstByGridEntityIdAndDate|findFirstByMountainEntityIdAndDate\"}[5m])) or vector(0)",
+          "expr": "sum by (repository, method) (spring_data_repository_invocations_seconds_count{job=\"today-up-api\", repository=~\"CourseJpaRepository|CoursePointJpaRepository|ForecastJpaRepository|DailyTemperatureJpaRepository\", method=~\"findById|findAllByCourseEntityIdOrderByIdAsc|findAllByGridEntityIdInAndTypeOrderByDateTimeAsc|findFirstByGridEntityIdAndDate|findFirstByMountainEntityIdAndDate\"})",
           "legendFormat": "{{repository}}.{{method}}"
         }
       ],
-      "title": "Forecast DB Repository Calls 5m",
+      "title": "Forecast DB Repository Calls Total",
       "type": "timeseries"
     },
     {
@@ -306,7 +314,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -429,7 +437,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -555,7 +563,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "unit": "short"
         },
         "overrides": []
       },
