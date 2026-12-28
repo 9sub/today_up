@@ -146,7 +146,21 @@ ai-packing:{courseId}:{yyyyMMdd}:{timeBucket}
 | 수정 전 (52번 조회) | 23.1ms | 15.5ms |
 | 수정 후 (2번 조회) | 27.0ms | **8.3ms** |
 
+위 표는 쿼리와 인덱스를 하나씩 바꿔 가며 잰 값입니다. 아래는 모두 적용하기 전과 후의 서버를 동시에 띄우고 같은 요청을 번갈아 보내며 잰 평균 응답 시간입니다. 35.4ms에서 5.9ms로 줄었습니다.
+
+![산 목록의 평균 응답 시간, 수정 전 35.4ms, 수정 후 5.9ms](docs/images/performance-mountain-list-response-time.png)
+
 산이 1개든 10개든 조회가 2번인지 테스트로 확인합니다. 열 순서를 정한 이유, 저장 속도에 주는 영향, 검토한 다른 방법은 [결정 기록 0012](docs/adr/0012-mountain-list-queries-and-forecast-index.md)에 있습니다.
+
+### 5. 코스 상세의 N+1 제거
+
+코스 상세(`GET /api/courses/{courseId}`)는 코스가 지나는 예보 구역마다 DB를 한 번씩 더 조회했습니다. 원인은 응답에 넣던 코스 지점 목록(`points`)이었는데, 화면이 쓰지 않는 값이라 빠르게 가져오는 대신 응답에서 뺐습니다.
+
+구역을 가장 많이 지나는 코스에서 DB 조회는 11번에서 4번으로, 응답 크기는 약 71KB에서 275바이트로, 평균 응답 시간은 8.2ms에서 3.9ms로 줄었습니다.
+
+![코스 상세의 평균 응답 시간, 수정 전 8.2ms, 수정 후 3.9ms](docs/images/performance-course-detail-response-time.png)
+
+뺀 이유와 검토한 다른 방법은 [결정 기록 0013](docs/adr/0013-course-detail-without-points.md)에 있습니다.
 
 ## 프로젝트 구조
 
