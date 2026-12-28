@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.PackingRecommendationCacheKeys;
 import org.example.todayup.ai.PackingRecommendationRequest;
@@ -86,7 +85,8 @@ public class PackingRecommendationService {
 
     public SseEmitter stream(PackingRecommendationRequest request) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
-        CompletableFuture.runAsync(() -> streamRecommendation(request, emitter));
+        // 대부분 쉬면서 기다리는 일이라, 기다리는 사람마다 가상 스레드를 하나씩 쓴다.
+        Thread.startVirtualThread(() -> streamRecommendation(request, emitter));
         return emitter;
     }
 
