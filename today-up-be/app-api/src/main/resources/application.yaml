@@ -11,6 +11,8 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
       port: ${SPRING_DATA_REDIS_PORT:6379}
   jpa:
+    # 켜 두면 응답이 끝날 때까지 DB 연결을 잡고 있어, AI 추천을 기다리는 사람만으로 연결이 바닥난다.
+    open-in-view: false
     hibernate:
       ddl-auto: update
     properties:
