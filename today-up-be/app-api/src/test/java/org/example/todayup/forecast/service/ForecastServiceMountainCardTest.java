@@ -1,7 +1,9 @@
 package org.example.todayup.forecast.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -27,9 +29,12 @@ import org.example.todayup.mountain.entity.MountainEntity;
 import org.example.todayup.mountain.repository.CourseJpaRepository;
 import org.example.todayup.mountain.repository.CoursePointJpaRepository;
 import org.example.todayup.mountain.repository.MountainJpaRepository;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -37,6 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 class ForecastServiceMountainCardTest {
 
     private static final String MOUNTAIN_NAME = "테스트산";
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private ForecastService forecastService;
@@ -86,6 +94,33 @@ class ForecastServiceMountainCardTest {
         MountainCardResponse card = findTestMountainCard();
 
         assertThat(card.weatherMetric().temperature()).isEqualTo(2.0);
+    }
+
+    @Test
+    void mountainCardsUseTheSameNumberOfQueriesNoMatterHowManyMountains() {
+        saveMountainsWithForecast(1);
+        long queriesForOne = countQueriesOfMountainCards(1);
+
+        saveMountainsWithForecast(9);
+        long queriesForTen = countQueriesOfMountainCards(10);
+
+        assertThat(queriesForOne).isEqualTo(2);
+        assertThat(queriesForTen).isEqualTo(2);
+    }
+
+    @Test
+    void mountainCardsDoNotQueryForecastsWhenThereAreNoMountains() {
+        assertThat(countQueriesOfMountainCards(0)).isEqualTo(1);
+    }
+
+    @Test
+    void sameForecastCannotBeSavedTwice() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        saveForecast(grid, nextHour, 3.0);
+
+        assertThatThrownBy(() -> saveForecast(grid, nextHour, 9.0))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -299,6 +334,29 @@ class ForecastServiceMountainCardTest {
 
     private Long findTestCourseId() {
         return forecastService.getCourseOptions(findTestMountainCard().mountainId()).getFirst().courseId();
+    }
+
+    private void saveMountainsWithForecast(int count) {
+        LocalDateTime nextHour = LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        for (int i = 0; i < count; i++) {
+            saveForecast(saveMountainWithCourse(), nextHour, 5.0);
+        }
+    }
+
+    private long countQueriesOfMountainCards(int expectedCards) {
+        // 저장하면서 메모리에 남은 엔티티를 비워야 실제 요청처럼 DB에서 읽는다.
+        entityManager.flush();
+        entityManager.clear();
+        Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+
+        assertThat(forecastService.getMountainCards())
+                .filteredOn(card -> MOUNTAIN_NAME.equals(card.mountainName()))
+                .hasSize(expectedCards)
+                .allSatisfy(card -> assertThat(card.weatherMetric()).isNotNull());
+
+        return statistics.getPrepareStatementCount();
     }
 
     private MountainCardResponse findTestMountainCard() {

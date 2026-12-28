@@ -21,14 +21,8 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
 
     private static final Logger log = LoggerFactory.getLogger(ShortForecastWriter.class);
 
-    private static final String DELETE_EXISTING_SHORT_FORECAST = """
-            DELETE FROM forecast
-            WHERE type = 'SHORT'
-              AND grid_id IN (:gridIds)
-              AND date_time IN (:dateTimes)
-            """;
-
-    private static final String INSERT_SHORT_FORECAST = """
+    // 이미 있는 예보(uk_forecast_grid_type_time)는 새 값으로 고친다.
+    private static final String UPSERT_SHORT_FORECAST = """
             INSERT INTO forecast (
                 temperature,
                 precipitation,
@@ -55,7 +49,17 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
                 :precipitationProbability,
                 :snowAccumulation,
                 :gridId
-            )
+            ) AS new
+            ON DUPLICATE KEY UPDATE
+                temperature = new.temperature,
+                precipitation = new.precipitation,
+                sky = new.sky,
+                humidity = new.humidity,
+                precipitation_type = new.precipitation_type,
+                wind_dir = new.wind_dir,
+                wind_speed = new.wind_speed,
+                precipitation_probability = new.precipitation_probability,
+                snow_accumulation = new.snow_accumulation
             """;
 
     // 발표 시각에 따라 당일 최저나 최고 기온이 빠져서 온다. 빠진 값은 앞서 받은 값을 그대로 둔다.
@@ -98,22 +102,7 @@ public class ShortForecastWriter implements ItemWriter<ShortForecastBatchItem> {
         if (forecasts.isEmpty()) {
             log.info("No short forecast rows to insert for {} grid item(s).", chunk.size());
         } else {
-            List<Integer> gridIds = forecasts.stream()
-                    .map(ShortForecastRow::gridId)
-                    .distinct()
-                    .toList();
-            List<java.time.LocalDateTime> dateTimes = forecasts.stream()
-                    .map(ShortForecastRow::dateTime)
-                    .distinct()
-                    .toList();
-
-            jdbcTemplate.update(
-                    DELETE_EXISTING_SHORT_FORECAST,
-                    new MapSqlParameterSource()
-                            .addValue("gridIds", gridIds)
-                            .addValue("dateTimes", dateTimes)
-            );
-            jdbcTemplate.batchUpdate(INSERT_SHORT_FORECAST, toSqlParameterSource(forecasts));
+            jdbcTemplate.batchUpdate(UPSERT_SHORT_FORECAST, toSqlParameterSource(forecasts));
             log.info("Saved {} SHORT forecast row(s) into forecast table.", forecasts.size());
         }
 

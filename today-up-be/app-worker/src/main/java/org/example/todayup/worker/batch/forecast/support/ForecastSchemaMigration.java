@@ -48,5 +48,49 @@ public class ForecastSchemaMigration implements ApplicationRunner {
         } catch (RuntimeException exception) {
             log.warn("Skip midterm_forecast schema migration. reason={}", exception.getMessage());
         }
+
+        ensureUniqueForecast();
+    }
+
+    // 예보 저장은 이 제약으로 이미 있는 예보를 알아본다. API 서버보다 먼저 켜져도 제약이 있어야 해서 여기서도 만든다.
+    private void ensureUniqueForecast() {
+        if (!hasForecastTable() || hasUniqueForecastKey()) {
+            return;
+        }
+        try {
+            jdbcTemplate.execute("""
+                    ALTER TABLE forecast
+                    ADD CONSTRAINT uk_forecast_grid_type_time UNIQUE (grid_id, type, date_time)
+                    """);
+            log.info("Added unique constraint uk_forecast_grid_type_time.");
+        } catch (RuntimeException exception) {
+            // API 서버가 같은 순간에 만들었으면 괜찮다. 제약 없이 저장하면 예보가 중복되므로 시작을 멈춘다.
+            if (!hasUniqueForecastKey()) {
+                throw new IllegalStateException(
+                        "Cannot add uk_forecast_grid_type_time. Remove duplicate rows from the forecast table first.",
+                        exception
+                );
+            }
+        }
+    }
+
+    private boolean hasForecastTable() {
+        return exists("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema = DATABASE() AND table_name = 'forecast'
+                """);
+    }
+
+    private boolean hasUniqueForecastKey() {
+        return exists("""
+                SELECT COUNT(*) FROM information_schema.statistics
+                WHERE table_schema = DATABASE() AND table_name = 'forecast'
+                  AND index_name = 'uk_forecast_grid_type_time'
+                """);
+    }
+
+    private boolean exists(String countSql) {
+        Integer count = jdbcTemplate.queryForObject(countSql, Integer.class);
+        return count != null && count > 0;
     }
 }

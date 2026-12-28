@@ -19,22 +19,9 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
 
     private static final Logger log = LoggerFactory.getLogger(UltraShortForecastWriter.class);
 
-    private static final String UPDATE_SHORT_FORECAST_WITH_ULTRA_SHORT = """
-            UPDATE forecast
-            SET temperature = :temperature,
-                precipitation = :precipitation,
-                sky = :sky,
-                humidity = :humidity,
-                precipitation_type = :precipitationType,
-                wind_dir = :windDir,
-                wind_speed = :windSpeed
-            WHERE type = 'SHORT'
-              AND grid_id = :gridId
-              AND date_time = :dateTime
-            """;
-
-    // 초단기예보에는 강수확률이 없다. 0으로 채우면 비가 안 온다는 뜻이 되므로 비워 둔다.
-    private static final String INSERT_ULTRA_SHORT_AS_SHORT_FORECAST_IF_MISSING = """
+    // 이미 있는 단기예보는 초단기예보에 있는 값만 고친다. 강수확률과 적설은 초단기예보에 없어 그대로 둔다.
+    // 단기예보가 없으면 새로 넣는다. 강수확률을 0으로 채우면 비가 안 온다는 뜻이 되므로 비워 둔다.
+    private static final String UPSERT_ULTRA_SHORT_AS_SHORT_FORECAST = """
             INSERT INTO forecast (
                 temperature,
                 precipitation,
@@ -48,8 +35,7 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
                 precipitation_probability,
                 snow_accumulation,
                 grid_id
-            )
-            SELECT
+            ) VALUES (
                 :temperature,
                 :precipitation,
                 :sky,
@@ -62,13 +48,15 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
                 NULL,
                 '적설없음',
                 :gridId
-            WHERE NOT EXISTS (
-                SELECT 1
-                FROM forecast
-                WHERE type = 'SHORT'
-                  AND grid_id = :gridId
-                  AND date_time = :dateTime
-            )
+            ) AS new
+            ON DUPLICATE KEY UPDATE
+                temperature = new.temperature,
+                precipitation = new.precipitation,
+                sky = new.sky,
+                humidity = new.humidity,
+                precipitation_type = new.precipitation_type,
+                wind_dir = new.wind_dir,
+                wind_speed = new.wind_speed
             """;
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -90,31 +78,8 @@ public class UltraShortForecastWriter implements ItemWriter<UltraShortForecastBa
             return;
         }
 
-        MapSqlParameterSource[] parameterSources = toSqlParameterSource(forecasts);
-        int updatedCount = countAffectedRows(jdbcTemplate.batchUpdate(
-                UPDATE_SHORT_FORECAST_WITH_ULTRA_SHORT,
-                parameterSources
-        ));
-        int insertedCount = countAffectedRows(jdbcTemplate.batchUpdate(
-                INSERT_ULTRA_SHORT_AS_SHORT_FORECAST_IF_MISSING,
-                parameterSources
-        ));
-        log.info(
-                "Applied ultra short forecast row(s) to forecast(type=SHORT). updated={}, inserted={}, skipped={}",
-                updatedCount,
-                insertedCount,
-                forecasts.size() - updatedCount - insertedCount
-        );
-    }
-
-    private int countAffectedRows(int[] results) {
-        int affectedCount = 0;
-        for (int result : results) {
-            if (result > 0) {
-                affectedCount += result;
-            }
-        }
-        return affectedCount;
+        jdbcTemplate.batchUpdate(UPSERT_ULTRA_SHORT_AS_SHORT_FORECAST, toSqlParameterSource(forecasts));
+        log.info("Applied {} ultra short forecast row(s) to forecast(type=SHORT).", forecasts.size());
     }
 
     private MapSqlParameterSource[] toSqlParameterSource(List<UltraShortForecastRow> forecasts) {

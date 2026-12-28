@@ -12,6 +12,9 @@ import org.example.todayup.worker.batch.forecast.shortterm.dto.DailyTemperatureR
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ForecastGrid;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ShortForecastBatchItem;
 import org.example.todayup.worker.batch.forecast.shortterm.dto.ShortForecastRow;
+import org.example.todayup.worker.batch.forecast.ultrashort.dto.UltraShortForecastBatchItem;
+import org.example.todayup.worker.batch.forecast.ultrashort.dto.UltraShortForecastRow;
+import org.example.todayup.worker.batch.forecast.ultrashort.writer.UltraShortForecastWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.infrastructure.item.Chunk;
@@ -52,9 +55,10 @@ class ShortForecastWriterIntegrationTest {
                     wind_speed DOUBLE NOT NULL,
                     date_time DATETIME NOT NULL,
                     type VARCHAR(20) NOT NULL,
-                    precipitation_probability DOUBLE NOT NULL,
+                    precipitation_probability DOUBLE,
                     snow_accumulation VARCHAR(255) NOT NULL,
-                    grid_id INT
+                    grid_id INT,
+                    UNIQUE KEY uk_forecast_grid_type_time (grid_id, type, date_time)
                 )
                 """);
         jdbcTemplate.execute("""
@@ -84,7 +88,7 @@ class ShortForecastWriterIntegrationTest {
         ShortForecastWriter writer = new ShortForecastWriter(namedParameterJdbcTemplate);
         writer.write(Chunk.of(new ShortForecastBatchItem(
                 new ForecastGrid(gridId, 60, 127),
-                List.of(row(gridId))
+                List.of(row(gridId, 24.0))
         )));
 
         Integer count = jdbcTemplate.queryForObject(
@@ -100,6 +104,44 @@ class ShortForecastWriterIntegrationTest {
 
         assertThat(count).isEqualTo(1);
         assertThat(temperature).isEqualTo(24.0);
+    }
+
+    @Test
+    void writeReplacesForecastOfTheSameTime() {
+        ShortForecastWriter writer = new ShortForecastWriter(namedParameterJdbcTemplate);
+
+        writer.write(Chunk.of(new ShortForecastBatchItem(new ForecastGrid(1, 60, 127), List.of(row(1, 24.0)))));
+        writer.write(Chunk.of(new ShortForecastBatchItem(new ForecastGrid(1, 60, 127), List.of(row(1, 20.0)))));
+
+        assertThat(jdbcTemplate.queryForList("SELECT temperature FROM forecast WHERE grid_id = 1", Double.class))
+                .containsExactly(20.0);
+    }
+
+    @Test
+    void ultraShortForecastKeepsValuesItDoesNotHave() {
+        new ShortForecastWriter(namedParameterJdbcTemplate)
+                .write(Chunk.of(new ShortForecastBatchItem(new ForecastGrid(1, 60, 127), List.of(row(1, 24.0)))));
+
+        new UltraShortForecastWriter(namedParameterJdbcTemplate)
+                .write(Chunk.of(new UltraShortForecastBatchItem(new ForecastGrid(1, 60, 127), List.of(ultraShortRow(1, 20.0)))));
+
+        assertThat(jdbcTemplate.queryForList("SELECT * FROM forecast WHERE grid_id = 1"))
+                .singleElement()
+                .satisfies(saved -> assertThat(saved)
+                        .containsEntry("temperature", 20.0)
+                        .containsEntry("precipitation_probability", 10.0));
+    }
+
+    @Test
+    void ultraShortForecastIsAddedWithoutProbabilityWhenShortForecastIsMissing() {
+        new UltraShortForecastWriter(namedParameterJdbcTemplate)
+                .write(Chunk.of(new UltraShortForecastBatchItem(new ForecastGrid(1, 60, 127), List.of(ultraShortRow(1, 20.0)))));
+
+        assertThat(jdbcTemplate.queryForList("SELECT * FROM forecast WHERE grid_id = 1"))
+                .singleElement()
+                .satisfies(saved -> assertThat(saved)
+                        .containsEntry("temperature", 20.0)
+                        .containsEntry("precipitation_probability", null));
     }
 
     @Test
@@ -125,11 +167,25 @@ class ShortForecastWriterIntegrationTest {
         );
     }
 
-    private ShortForecastRow row(int gridId) {
+    private UltraShortForecastRow ultraShortRow(int gridId, double temperature) {
+        return new UltraShortForecastRow(
+                gridId,
+                LocalDateTime.of(2026, 6, 22, 18, 0),
+                temperature,
+                "강수없음",
+                Sky.SUNNY,
+                55.0,
+                PrecipitationType.NONE,
+                WindDirection.N,
+                2.5
+        );
+    }
+
+    private ShortForecastRow row(int gridId, double temperature) {
         return new ShortForecastRow(
                 gridId,
                 LocalDateTime.of(2026, 6, 22, 18, 0),
-                24.0,
+                temperature,
                 "강수없음",
                 Sky.SUNNY,
                 55.0,

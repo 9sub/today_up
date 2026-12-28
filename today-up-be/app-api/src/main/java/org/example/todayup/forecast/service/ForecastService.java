@@ -4,9 +4,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.example.todayup.ai.PackingForecastSnapshot;
@@ -86,10 +90,10 @@ public class ForecastService {
 
     @Transactional(readOnly = true)
     public List<MountainCardResponse> getMountainCards() {
-        return mountainJpaRepository.findAllByOrderByNameAsc().stream()
-                .filter(mountain -> mountain.getImageEntity() != null)
-                .filter(mountain -> courseJpaRepository.existsByMountainEntityIdAndImageEntityIsNotNull(mountain.getId()))
-                .map(this::toMountainCard)
+        List<MountainEntity> mountains = mountainJpaRepository.findAllForCards();
+        Map<Integer, ForecastEntity> forecasts = findCurrentForecasts(mountains, LocalDateTime.now());
+        return mountains.stream()
+                .map(mountain -> toMountainCard(mountain, forecasts))
                 .toList();
     }
 
@@ -392,11 +396,9 @@ public class ForecastService {
         );
     }
 
-    private MountainCardResponse toMountainCard(MountainEntity mountain) {
+    private MountainCardResponse toMountainCard(MountainEntity mountain, Map<Integer, ForecastEntity> forecasts) {
         GridEntity grid = mountain.getGridEntity();
-        ForecastEntity forecast = grid == null
-                ? null
-                : findCurrentForecast(grid.getId(), LocalDateTime.now()).orElse(null);
+        ForecastEntity forecast = grid == null ? null : forecasts.get(grid.getId());
 
         WeatherMetricResponse weatherMetric = forecast == null
                 ? null
@@ -420,11 +422,28 @@ public class ForecastService {
         );
     }
 
+    // 산마다 조회하지 않도록 모든 구역의 예보를 한 번에 가져와 구역 번호로 담는다.
     // 현재 시각 이후 가장 가까운 예보를 쓰고, 없으면 저장된 예보 중 가장 최근 것을 쓴다.
-    private Optional<ForecastEntity> findCurrentForecast(Integer gridId, LocalDateTime now) {
-        return forecastJpaRepository
-                .findFirstByGridEntityIdAndTypeAndDateTimeGreaterThanEqualOrderByDateTimeAsc(gridId, ForecastType.SHORT, now)
-                .or(() -> forecastJpaRepository.findFirstByGridEntityIdAndTypeOrderByDateTimeDesc(gridId, ForecastType.SHORT));
+    private Map<Integer, ForecastEntity> findCurrentForecasts(List<MountainEntity> mountains, LocalDateTime now) {
+        Set<Integer> gridIds = mountains.stream()
+                .map(MountainEntity::getGridEntity)
+                .filter(Objects::nonNull)
+                .map(GridEntity::getId)
+                .collect(Collectors.toSet());
+        if (gridIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Integer, ForecastEntity> forecasts = new HashMap<>();
+        forecastJpaRepository.findNearestByGridIds(gridIds, ForecastType.SHORT, now)
+                .forEach(forecast -> forecasts.put(forecast.getGridEntity().getId(), forecast));
+
+        gridIds.removeAll(forecasts.keySet());
+        if (!gridIds.isEmpty()) {
+            forecastJpaRepository.findLatestByGridIds(gridIds, ForecastType.SHORT)
+                    .forEach(forecast -> forecasts.put(forecast.getGridEntity().getId(), forecast));
+        }
+        return forecasts;
     }
 
     private ForecastCardResponse toForecastCard(

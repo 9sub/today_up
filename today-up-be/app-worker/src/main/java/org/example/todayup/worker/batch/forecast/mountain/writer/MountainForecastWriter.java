@@ -19,14 +19,8 @@ public class MountainForecastWriter implements ItemWriter<MountainForecastBatchI
 
     private static final Logger log = LoggerFactory.getLogger(MountainForecastWriter.class);
 
-    private static final String DELETE_EXISTING_MOUNTAIN_FORECAST = """
-            DELETE FROM forecast
-            WHERE type = 'MOUNTAIN'
-              AND grid_id IN (:gridIds)
-              AND date_time IN (:dateTimes)
-            """;
-
-    private static final String INSERT_MOUNTAIN_FORECAST = """
+    // 이미 있는 예보(uk_forecast_grid_type_time)는 새 값으로 고친다.
+    private static final String UPSERT_MOUNTAIN_FORECAST = """
             INSERT INTO forecast (
                 temperature,
                 precipitation,
@@ -53,7 +47,17 @@ public class MountainForecastWriter implements ItemWriter<MountainForecastBatchI
                 :precipitationProbability,
                 :snowAccumulation,
                 :gridId
-            )
+            ) AS new
+            ON DUPLICATE KEY UPDATE
+                temperature = new.temperature,
+                precipitation = new.precipitation,
+                sky = new.sky,
+                humidity = new.humidity,
+                precipitation_type = new.precipitation_type,
+                wind_dir = new.wind_dir,
+                wind_speed = new.wind_speed,
+                precipitation_probability = new.precipitation_probability,
+                snow_accumulation = new.snow_accumulation
             """;
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -76,22 +80,7 @@ public class MountainForecastWriter implements ItemWriter<MountainForecastBatchI
             return;
         }
 
-        List<Integer> gridIds = forecasts.stream()
-                .map(MountainForecastRow::gridId)
-                .distinct()
-                .toList();
-        List<java.time.LocalDateTime> dateTimes = forecasts.stream()
-                .map(MountainForecastRow::dateTime)
-                .distinct()
-                .toList();
-
-        jdbcTemplate.update(
-                DELETE_EXISTING_MOUNTAIN_FORECAST,
-                new MapSqlParameterSource()
-                        .addValue("gridIds", gridIds)
-                        .addValue("dateTimes", dateTimes)
-        );
-        jdbcTemplate.batchUpdate(INSERT_MOUNTAIN_FORECAST, toForecastSqlParameterSource(forecasts));
+        jdbcTemplate.batchUpdate(UPSERT_MOUNTAIN_FORECAST, toForecastSqlParameterSource(forecasts));
         log.info("Saved {} MOUNTAIN forecast row(s) into forecast table.", forecasts.size());
     }
 

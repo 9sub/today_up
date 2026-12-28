@@ -9,6 +9,4 @@ public interface CourseJpaRepository extends JpaRepository<CourseEntity, Long> {
     List<CourseEntity> findAllByMountainEntityIdOrderByNameAsc(Long mountainId);
 
     List<CourseEntity> findAllByMountainEntityIdAndImageEntityIsNotNullOrderByNameAsc(Long mountainId);
-
-    boolean existsByMountainEntityIdAndImageEntityIsNotNull(Long mountainId);
 }

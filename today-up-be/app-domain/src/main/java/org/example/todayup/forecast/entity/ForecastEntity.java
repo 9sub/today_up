@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -25,7 +26,11 @@ import org.example.todayup.forecast.domain.Sky;
 import org.example.todayup.forecast.domain.WindDirection;
 import org.example.todayup.grid.entity.GridEntity;
 
-@Table(name = "forecast")
+// 같은 예보가 두 번 저장되는 것을 막고, 예보를 구역, 종류, 시각으로 찾는 인덱스로도 쓴다. 열 순서의 이유는 docs/adr/0012에 있다.
+@Table(name = "forecast", uniqueConstraints = @UniqueConstraint(
+        name = "uk_forecast_grid_type_time",
+        columnNames = {"grid_id", "type", "date_time"}
+))
 @Entity
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
