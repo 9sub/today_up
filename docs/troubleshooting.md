@@ -27,6 +27,8 @@
 | [17](#17-체감온도가-실제보다-덜-춥게-나온다) | 체감온도가 실제보다 덜 춥게 나온다 | 2026-12-15 |
 | [18](#18-일출과-일몰이-정보-없음으로-나온다) | 일출과 일몰이 "정보 없음"으로 나온다 | 2026-12-15 |
 | [19](#19-redis-효과-그래프의-숫자가-실제-조회-횟수와-다르다) | Redis 효과 그래프의 숫자가 실제 조회 횟수와 다르다 | 2026-12-21 |
+| [20](#20-db-조회-횟수를-줄였는데-응답이-더-느려진다) | DB 조회 횟수를 줄였는데 응답이 더 느려진다 | 2026-12-28 |
+| [21](#21-수집-서버가-cannot-add-uk_forecast_grid_type_time으로-멈춘다) | 수집 서버가 `Cannot add uk_forecast_grid_type_time`으로 멈춘다 | 2026-12-28 |
 
 ---
 
@@ -254,3 +256,28 @@
   - "300"과 "100"은 이 작업이 섞인 코스 좌표 조회의 최고점(약 267, 약 92)을 비교한 값으로 보입니다(추정). 예보 조회만 보면 예전 그래프도 약 106에서 약 1입니다.
 - **해결**: DB 조회 그래프를 서버를 켠 뒤의 누적 횟수로 바꾸고 `ops/s` 단위를 없앴습니다. 가짜 예보 작업은 이미 없앴습니다([0006](adr/0006-show-only-real-forecast-values.md)). 다시 측정한 결과로 README의 사진과 숫자를 바꿨습니다.
 - **재발 방지**: 같은 요청을 다시 보내는 스크립트(`today-up-be/scripts/forecast-load.js`)와 순서를 [모니터링 문서](../today-up-be/MONITORING.md#redis-cache-experiment)에 남겼습니다. 그래프의 값은 서버가 직접 센 횟수와 맞춰 봅니다.
+
+## 20. DB 조회 횟수를 줄였는데 응답이 더 느려진다
+
+- **증상**: 산 목록의 DB 조회를 52번에서 2번으로 줄였는데 응답 시간의 중앙값이 23.1ms에서 27.0ms로 늘었습니다.
+- **원인** (`explain analyze`로 확인): 예보 테이블에 시각으로 찾는 인덱스가 없었습니다. 구역마다 가장 가까운 시각을 찾을 때와 그 예보를 가져올 때, 17개 구역에 쌓인 약 1만 줄을 두 번 읽어 쿼리 하나가 21ms 걸렸습니다.
+- **해결**: 복합 인덱스로도 쓰이는 유니크 제약 `(grid_id, type, date_time)`을 넣었습니다. 쿼리는 약 0.6ms, 응답은 8.3ms가 됐습니다.
+- **재발 방지**: 조회 횟수를 줄인 뒤에는 응답 시간과 실행 계획도 함께 확인합니다. 조회 횟수는 `ForecastServiceMountainCardTest`가 확인합니다.
+- **관련 결정**: [0012](adr/0012-mountain-list-queries-and-forecast-index.md)
+
+## 21. 수집 서버가 `Cannot add uk_forecast_grid_type_time`으로 멈춘다
+
+- **증상**: 수집 서버가 시작하다가 `Cannot add uk_forecast_grid_type_time. Remove duplicate rows from the forecast table first.` 오류로 멈춥니다. 실제로 겪은 문제는 아니고, 테스트로 확인한 상황입니다.
+- **원인**: 예보 테이블에 구역, 종류, 시각이 같은 예보가 이미 있어 유니크 제약을 만들 수 없습니다. 제약 없이 저장하면 중복이 계속 늘어나므로 일부러 멈춥니다.
+- **해결**: 아래 SQL로 중복을 확인합니다.
+
+  ```sql
+  SELECT grid_id, type, date_time, COUNT(*), MAX(id)
+  FROM forecast
+  GROUP BY grid_id, type, date_time
+  HAVING COUNT(*) > 1;
+  ```
+
+  묶음마다 `MAX(id)`인 줄만 남기고 나머지를 지운 뒤 수집 서버를 다시 켭니다. 남긴 예보는 다음 수집 때 새 값으로 바뀝니다.
+
+- **관련 결정**: [0012](adr/0012-mountain-list-queries-and-forecast-index.md)

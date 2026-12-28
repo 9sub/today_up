@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,16 +24,13 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 class UltraShortForecastWriterTest {
 
     @Test
-    void writeUpdatesExistingShortRowsAndInsertsMissingRows() {
+    void writeSavesForecastRowsInOneBatch() {
         NamedParameterJdbcTemplate jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         UltraShortForecastWriter writer = new UltraShortForecastWriter(jdbcTemplate);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(MapSqlParameterSource[].class)))
-                .thenReturn(new int[] {1})
-                .thenReturn(new int[] {0});
 
         writer.write(Chunk.of(batchItem(row())));
 
-        verify(jdbcTemplate, times(2)).batchUpdate(any(String.class), any(MapSqlParameterSource[].class));
+        verify(jdbcTemplate).batchUpdate(any(String.class), any(MapSqlParameterSource[].class));
     }
 
     @Test
@@ -48,7 +44,7 @@ class UltraShortForecastWriterTest {
     }
 
     @Test
-    void writePropagatesDatabaseErrorWhenUpdateFails() {
+    void writePropagatesDatabaseErrorWhenSaveFails() {
         NamedParameterJdbcTemplate jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         UltraShortForecastWriter writer = new UltraShortForecastWriter(jdbcTemplate);
         when(jdbcTemplate.batchUpdate(any(String.class), any(MapSqlParameterSource[].class)))

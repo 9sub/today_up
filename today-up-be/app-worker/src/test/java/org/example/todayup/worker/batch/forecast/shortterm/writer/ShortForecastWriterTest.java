@@ -24,13 +24,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 class ShortForecastWriterTest {
 
     @Test
-    void writeDeletesExistingRowsAndBatchInsertsForecastRows() {
+    void writeSavesForecastRowsInOneBatch() {
         NamedParameterJdbcTemplate jdbcTemplate = mock(NamedParameterJdbcTemplate.class);
         ShortForecastWriter writer = new ShortForecastWriter(jdbcTemplate);
 
         writer.write(Chunk.of(batchItem(row())));
 
-        verify(jdbcTemplate).update(any(String.class), any(MapSqlParameterSource.class));
         verify(jdbcTemplate).batchUpdate(any(String.class), any(MapSqlParameterSource[].class));
     }
 
@@ -41,7 +40,6 @@ class ShortForecastWriterTest {
 
         writer.write(Chunk.of(new ShortForecastBatchItem(new ForecastGrid(1, 60, 127), List.of())));
 
-        verify(jdbcTemplate, never()).update(any(String.class), any(MapSqlParameterSource.class));
         verify(jdbcTemplate, never()).batchUpdate(any(String.class), any(MapSqlParameterSource[].class));
     }
 
@@ -56,7 +54,6 @@ class ShortForecastWriterTest {
                 .isInstanceOf(DataAccessResourceFailureException.class)
                 .hasMessageContaining("db down");
 
-        verify(jdbcTemplate).update(any(String.class), any(MapSqlParameterSource.class));
         verify(jdbcTemplate).batchUpdate(any(String.class), any(MapSqlParameterSource[].class));
     }
 
