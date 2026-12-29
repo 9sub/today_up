@@ -285,6 +285,8 @@ docker compose up --build --watch
 4. Worker, Frontend, Prometheus, Grafana 실행
 5. Worker가 기상청 예보를 받아 저장 (약 2~3분)
 
+처음 띄우기 전에 `.env.example`을 `.env`로 복사하고 `JWT_SECRET_KEY`를 채웁니다. 비어 있으면 실행되지 않습니다. 만드는 방법은 파일 안에 있습니다.
+
 예보는 모두 기상청에서 받습니다. 루트 `.env`에 `KMA_API_KEY`가 없으면 예보가 "정보 없음"으로 나옵니다.
 
 예전 버전을 띄운 적이 있다면 데이터베이스에 개발용 가짜 예보가 남아 있습니다. [문제 해결 기록 10번](docs/troubleshooting.md#10-메인-화면과-예보-화면의-기온이-크게-다르다)의 순서로 한 번 정리합니다.
@@ -346,7 +348,7 @@ docker compose down -v
 | `AI_PACKING_CACHE_TTL` | AI 준비물 추천 Redis 캐시 TTL. 기본값 `PT4H` |
 | `AI_PACKING_CACHE_ERROR_TTL` | 실패한 AI 추천 결과를 저장하는 시간. 기본값 `PT1M` |
 | `AI_PACKING_STREAM_CONCURRENCY` | 수집 서버가 AI를 동시에 부르는 최대 수. 기본값 `5` |
-| `JWT_SECRET_KEY` | JWT 서명 키 |
+| `JWT_SECRET_KEY` | **필수.** 로그인 토큰을 서명하는 비밀 키. 32자 이상의 임의 값을 각자 만들어 넣음. 비어 있으면 서버가 켜지지 않음 |
 | `GRAFANA_ADMIN_USER` | Grafana 관리자 계정 |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana 관리자 비밀번호 |
 
@@ -358,6 +360,8 @@ docker compose down -v
 cd today-up-be
 ./gradlew :api:bootRun
 ```
+
+API 서버를 이렇게 직접 켤 때는 환경 변수 `JWT_SECRET_KEY`를 먼저 설정합니다.
 
 Worker 실행:
 

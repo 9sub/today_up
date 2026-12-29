@@ -91,7 +91,7 @@ services:
       SPRING_DATA_REDIS_PORT: 6379
       REDIS_CACHE_ENABLED: ${REDIS_CACHE_ENABLED:-false}
       AI_PACKING_CACHE_TTL: ${AI_PACKING_CACHE_TTL:-PT4H}
-      JWT_SECRET_KEY: qweiofjqewmiofqe3mifo130i2jen1390kf123r3efdf13f341f134f
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?.env에 JWT_SECRET_KEY를 넣어 주세요. 만드는 방법은 .env.example에 있습니다.}
       TZ: Asia/Seoul
     ports:
       - "18081:8080"

@@ -26,7 +26,7 @@ springdoc:
 
 jwt:
   access-token-expiration-ms: 10800000
-  secret-key: ${JWT_SECRET_KEY:qweiofjqewmiofqe3mifo130i2jen1390kf123r3efdf13f341f134f}
+  secret-key: ${JWT_SECRET_KEY}
 
 management:
   endpoints:

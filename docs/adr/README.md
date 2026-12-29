@@ -25,6 +25,7 @@
 | [0015](0015-parallel-ai-calls-with-limit.md) | 수집 서버가 AI를 정한 수만큼 동시에 부르고, 끝내지 못한 요청은 다시 처리한다 | 채택 | 2026-12-28 |
 | [0016](0016-claude-for-packing-recommendation.md) | AI 준비물 추천을 GPT 대신 Claude Opus 5.6으로 만든다 | 채택 | 2026-12-28 |
 | [0017](0017-request-ai-once.md) | 같은 추천을 여러 명이 동시에 원해도 AI 요청은 한 번만 등록한다 | 채택 | 2026-12-29 |
+| [0018](0018-jwt-secret-from-env.md) | JWT 비밀 키를 저장소에서 빼고, 키가 없으면 서버를 켜지 않는다 | 채택 | 2026-12-29 |
 
 ## 상태의 뜻
 
