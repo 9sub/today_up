@@ -24,6 +24,7 @@
 | [0014](0014-release-resources-while-waiting-for-ai.md) | AI 추천을 기다리는 동안 DB 연결과 스레드를 붙잡지 않는다 | 채택 | 2026-12-28 |
 | [0015](0015-parallel-ai-calls-with-limit.md) | 수집 서버가 AI를 정한 수만큼 동시에 부르고, 끝내지 못한 요청은 다시 처리한다 | 채택 | 2026-12-28 |
 | [0016](0016-claude-for-packing-recommendation.md) | AI 준비물 추천을 GPT 대신 Claude Opus 5.6으로 만든다 | 채택 | 2026-12-28 |
+| [0017](0017-request-ai-once.md) | 같은 추천을 여러 명이 동시에 원해도 AI 요청은 한 번만 등록한다 | 채택 | 2026-12-29 |
 
 ## 상태의 뜻
 

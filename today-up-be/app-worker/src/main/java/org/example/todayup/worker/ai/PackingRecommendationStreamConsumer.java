@@ -52,6 +52,7 @@ public class PackingRecommendationStreamConsumer {
     /** AI를 불러도 되는 자리. 동시에 부르는 수를 제한한다. */
     private final Semaphore slots;
     private final Counter eventReadCounter;
+    private final Counter aiGenerateSkipCounter;
     private final Counter aiGenerateAttemptCounter;
     private final Counter aiGenerateSuccessCounter;
     private final Counter aiGenerateErrorCounter;
@@ -85,6 +86,7 @@ public class PackingRecommendationStreamConsumer {
         this.slots = new Semaphore(concurrency);
         this.reclaimIdle = reclaimIdle;
         this.eventReadCounter = createCounter(meterRegistry, "stream_read");
+        this.aiGenerateSkipCounter = createCounter(meterRegistry, "ai_generate_skip");
         this.aiGenerateAttemptCounter = createCounter(meterRegistry, "ai_generate_attempt");
         this.aiGenerateSuccessCounter = createCounter(meterRegistry, "ai_generate_success");
         this.aiGenerateErrorCounter = createCounter(meterRegistry, "ai_generate_error");
@@ -203,9 +205,42 @@ public class PackingRecommendationStreamConsumer {
             return;
         }
 
+        if (hasSavedAnswer(cacheKey)) {
+            aiGenerateSkipCounter.increment();
+            finish(record.getId());
+            return;
+        }
+        markPending(cacheKey);
+
         // 결과를 저장하지 못했으면 완료로 표시하지 않고 남겨 두어 나중에 다시 처리한다.
         if (cacheRecommendation(cacheKey, generateRecommendation(record.getId(), requestJson))) {
             finish(record.getId());
+        }
+    }
+
+    /** 요청이 밀린 사이 같은 추천이 이미 만들어졌는지 본다. 실패한 결과는 다시 만든다. */
+    private boolean hasSavedAnswer(String cacheKey) {
+        String saved = redisTemplate.opsForValue().get(cacheKey);
+        if (!StringUtils.hasText(saved)) {
+            return false;
+        }
+        try {
+            return isAiRecommendation(objectMapper.readValue(saved, PackingRecommendationResponse.class));
+        } catch (JsonProcessingException exception) {
+            return false;
+        }
+    }
+
+    /** 요청이 밀려 "만드는 중" 표시가 사라졌거나 곧 사라질 수 있으므로, AI를 부르기 직전에 시간을 새로 준다. */
+    private void markPending(String cacheKey) {
+        try {
+            redisTemplate.opsForValue().set(
+                    cacheKey,
+                    objectMapper.writeValueAsString(PackingRecommendationResponse.pending()),
+                    PackingRecommendationResponse.PENDING_TTL
+            );
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
