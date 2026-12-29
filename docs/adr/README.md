@@ -22,6 +22,7 @@
 | [0012](0012-mountain-list-queries-and-forecast-index.md) | 산 목록의 DB 조회를 2번으로 묶고, 예보 테이블에 (구역, 종류, 시각) 유니크 제약을 둔다 | 채택 | 2026-12-28 |
 | [0013](0013-course-detail-without-points.md) | 코스 상세 응답에서 지점 목록(`points`)을 뺀다 | 채택 | 2026-12-28 |
 | [0014](0014-release-resources-while-waiting-for-ai.md) | AI 추천을 기다리는 동안 DB 연결과 스레드를 붙잡지 않는다 | 채택 | 2026-12-28 |
+| [0015](0015-parallel-ai-calls-with-limit.md) | 수집 서버가 AI를 정한 수만큼 동시에 부르고, 끝내지 못한 요청은 다시 처리한다 | 채택 | 2026-12-28 |
 
 ## 상태의 뜻
 
