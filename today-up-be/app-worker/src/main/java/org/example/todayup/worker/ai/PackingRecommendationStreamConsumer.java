@@ -7,17 +7,22 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.PackingRecommendationRequest;
 import org.example.todayup.ai.PackingRecommendationResponse;
 import org.example.todayup.worker.ai.client.OpenAiPackingRecommendationClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.domain.Range;
 import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
+import org.springframework.data.redis.connection.stream.PendingMessage;
 import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.RecordId;
 import org.springframework.data.redis.connection.stream.StreamOffset;
@@ -31,15 +36,21 @@ import org.springframework.util.StringUtils;
 @Component
 public class PackingRecommendationStreamConsumer {
 
+    private static final Duration RECLAIM_INTERVAL = Duration.ofSeconds(30);
+    private static final int MAX_DELIVERIES = 3;
+
     private final StringRedisTemplate redisTemplate;
     private final OpenAiPackingRecommendationClient openAiPackingRecommendationClient;
     private final ObjectMapper objectMapper;
     private final Duration cacheTtl;
+    private final Duration errorCacheTtl;
     private final String streamKey;
     private final String group;
     private final String consumerName;
     private final Duration pollTimeout;
-    private final int batchSize;
+    private final Duration reclaimIdle;
+    /** AI를 불러도 되는 자리. 동시에 부르는 수를 제한한다. */
+    private final Semaphore slots;
     private final Counter eventReadCounter;
     private final Counter aiGenerateAttemptCounter;
     private final Counter aiGenerateSuccessCounter;
@@ -47,27 +58,32 @@ public class PackingRecommendationStreamConsumer {
     private final Counter cacheWriteCounter;
     private final Counter cacheWriteErrorCounter;
     private final Counter ackCounter;
+    private Instant nextReclaimAt = Instant.MIN;
 
     public PackingRecommendationStreamConsumer(
             StringRedisTemplate redisTemplate,
             OpenAiPackingRecommendationClient openAiPackingRecommendationClient,
             @Value("${ai.packing.cache.ttl:PT4H}") Duration cacheTtl,
+            @Value("${ai.packing.cache.error-ttl:PT1M}") Duration errorCacheTtl,
             @Value("${ai.packing.stream.key:ai-packing-recommendation-trigger}") String streamKey,
             @Value("${ai.packing.stream.group:ai-packing-workers}") String group,
             @Value("${ai.packing.stream.consumer:worker-1}") String consumerName,
             @Value("${ai.packing.stream.poll-timeout-millis:1000}") long pollTimeoutMillis,
-            @Value("${ai.packing.stream.batch-size:10}") int batchSize,
+            @Value("${ai.packing.stream.concurrency:5}") int concurrency,
+            @Value("${ai.packing.stream.reclaim-idle:PT2M}") Duration reclaimIdle,
             MeterRegistry meterRegistry
     ) {
         this.redisTemplate = redisTemplate;
         this.openAiPackingRecommendationClient = openAiPackingRecommendationClient;
         this.objectMapper = JsonMapper.builder().findAndAddModules().build();
         this.cacheTtl = cacheTtl;
+        this.errorCacheTtl = errorCacheTtl;
         this.streamKey = streamKey;
         this.group = group;
         this.consumerName = consumerName;
         this.pollTimeout = Duration.ofMillis(pollTimeoutMillis);
-        this.batchSize = batchSize;
+        this.slots = new Semaphore(concurrency);
+        this.reclaimIdle = reclaimIdle;
         this.eventReadCounter = createCounter(meterRegistry, "stream_read");
         this.aiGenerateAttemptCounter = createCounter(meterRegistry, "ai_generate_attempt");
         this.aiGenerateSuccessCounter = createCounter(meterRegistry, "ai_generate_success");
@@ -99,34 +115,83 @@ public class PackingRecommendationStreamConsumer {
         }
     }
 
-    @Scheduled(fixedDelayString = "${ai.packing.stream.poll-delay-millis:1000}")
-    public void poll() {
-        List<MapRecord<String, Object, Object>> records;
+    /** 빈자리가 날 때까지 기다렸다가, 빈자리 수만큼만 요청을 꺼내 동시에 처리한다. */
+    @Scheduled(fixedDelayString = "${ai.packing.stream.poll-delay-millis:100}")
+    public void poll() throws InterruptedException {
+        slots.acquire();
+        int freeSlots = 1 + slots.drainPermits();
+        int started = 0;
         try {
-            records = redisTemplate.opsForStream().read(
+            for (MapRecord<String, Object, Object> record : takeRecords(freeSlots)) {
+                startInSlot(record);
+                started++;
+            }
+        } finally {
+            slots.release(freeSlots - started);
+        }
+    }
+
+    private void startInSlot(MapRecord<String, Object, Object> record) {
+        Thread.startVirtualThread(() -> {
+            try {
+                handleRecord(record);
+            } catch (RuntimeException exception) {
+                log.warn("AI packing recommendation request is left unfinished and will be retried. recordId={}, reason={}",
+                        record.getId(), exception.getMessage());
+            } finally {
+                slots.release();
+            }
+        });
+    }
+
+    private List<MapRecord<String, Object, Object>> takeRecords(int count) {
+        try {
+            if (!Instant.now().isBefore(nextReclaimAt)) {
+                nextReclaimAt = Instant.now().plus(RECLAIM_INTERVAL);
+                List<MapRecord<String, Object, Object>> unfinished = claimUnfinishedRecords(count);
+                if (!unfinished.isEmpty()) {
+                    return unfinished;
+                }
+            }
+            List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream().read(
                     Consumer.from(group, consumerName),
-                    StreamReadOptions.empty().count(batchSize).block(pollTimeout),
+                    StreamReadOptions.empty().count(count).block(pollTimeout),
                     StreamOffset.create(streamKey, ReadOffset.lastConsumed())
             );
+            return records == null ? List.of() : records;
         } catch (RedisSystemException exception) {
             if (isNoGroupError(exception)) {
                 ensureConsumerGroup();
-                return;
+                return List.of();
             }
             throw exception;
         }
-        if (records == null || records.isEmpty()) {
-            return;
+    }
+
+    /** 꺼내 간 서버가 꺼져서 끝나지 않은 요청을 가져온다. 계속 끝나지 않는 요청은 지운다. */
+    private List<MapRecord<String, Object, Object>> claimUnfinishedRecords(int count) {
+        List<RecordId> retryIds = new ArrayList<>();
+        for (PendingMessage message : redisTemplate.opsForStream()
+                .pending(streamKey, group, Range.unbounded(), count, reclaimIdle)) {
+            if (message.getTotalDeliveryCount() >= MAX_DELIVERIES) {
+                log.warn("Give up AI packing recommendation request. recordId={}, deliveries={}",
+                        message.getId(), message.getTotalDeliveryCount());
+                finish(message.getId());
+            } else {
+                retryIds.add(message.getId());
+            }
         }
-        for (MapRecord<String, Object, Object> record : records) {
-            handleRecord(record);
+        if (retryIds.isEmpty()) {
+            return List.of();
         }
+        return redisTemplate.opsForStream()
+                .claim(streamKey, group, consumerName, reclaimIdle, retryIds.toArray(RecordId[]::new));
     }
 
     private void handleRecord(MapRecord<String, Object, Object> record) {
         Map<Object, Object> value = record.getValue();
         if (value.containsKey("__seed")) {
-            acknowledge(record);
+            finish(record.getId());
             return;
         }
         eventReadCounter.increment();
@@ -134,10 +199,17 @@ public class PackingRecommendationStreamConsumer {
         String cacheKey = stringValue(value.get("cacheKey"));
         String requestJson = stringValue(value.get("request"));
         if (!StringUtils.hasText(cacheKey) || !StringUtils.hasText(requestJson)) {
-            acknowledge(record);
+            finish(record.getId());
             return;
         }
 
+        // 결과를 저장하지 못했으면 완료로 표시하지 않고 남겨 두어 나중에 다시 처리한다.
+        if (cacheRecommendation(cacheKey, generateRecommendation(record.getId(), requestJson))) {
+            finish(record.getId());
+        }
+    }
+
+    private PackingRecommendationResponse generateRecommendation(RecordId recordId, String requestJson) {
         try {
             PackingRecommendationRequest request = objectMapper.readValue(requestJson, PackingRecommendationRequest.class);
             aiGenerateAttemptCounter.increment();
@@ -145,40 +217,41 @@ public class PackingRecommendationStreamConsumer {
                     .filter(this::isAiRecommendation)
                     .filter(this::hasRecommendation)
                     .orElse(null);
-            if (recommendation != null) {
-                aiGenerateSuccessCounter.increment();
-                cacheRecommendation(cacheKey, recommendation);
-            } else {
-                cacheRecommendation(cacheKey, createErrorRecommendation("AI 준비물 추천을 생성하지 못했습니다. API 키나 외부 API 응답을 확인하세요."));
+            if (recommendation == null) {
+                return createErrorRecommendation("AI 준비물 추천을 생성하지 못했습니다. API 키나 외부 API 응답을 확인하세요.");
             }
-            acknowledge(record);
+            aiGenerateSuccessCounter.increment();
+            return recommendation;
         } catch (RuntimeException | JsonProcessingException exception) {
             aiGenerateErrorCounter.increment();
             log.warn("Failed to process AI packing recommendation stream event. recordId={}, reason={}",
-                    record.getId(), exception.getMessage());
-            cacheRecommendation(cacheKey, createErrorRecommendation("AI 준비물 추천 외부 API 호출에 실패했습니다: " + exception.getMessage()));
-            acknowledge(record);
+                    recordId, exception.getMessage());
+            return createErrorRecommendation("AI 준비물 추천 외부 API 호출에 실패했습니다: " + exception.getMessage());
         }
     }
 
-    private void cacheRecommendation(String cacheKey, PackingRecommendationResponse recommendation) {
+    private boolean cacheRecommendation(String cacheKey, PackingRecommendationResponse recommendation) {
         try {
             redisTemplate.opsForValue().set(
                     cacheKey,
                     objectMapper.writeValueAsString(recommendation),
-                    cacheTtl
+                    isAiRecommendation(recommendation) ? cacheTtl : errorCacheTtl
             );
             cacheWriteCounter.increment();
+            return true;
         } catch (RuntimeException | JsonProcessingException exception) {
             cacheWriteErrorCounter.increment();
             log.warn("Failed to write AI packing recommendation cache. cacheKey={}, reason={}",
                     cacheKey, exception.getMessage());
+            return false;
         }
     }
 
-    private void acknowledge(MapRecord<String, Object, Object> record) {
-        redisTemplate.opsForStream().acknowledge(streamKey, group, record.getId());
+    /** 완료 표시만으로는 요청이 스트림에서 없어지지 않으므로 지우기까지 한다. */
+    private void finish(RecordId recordId) {
+        redisTemplate.opsForStream().acknowledge(streamKey, group, recordId);
         ackCounter.increment();
+        redisTemplate.opsForStream().delete(streamKey, recordId);
     }
 
     private String stringValue(Object value) {

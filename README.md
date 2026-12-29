@@ -120,7 +120,7 @@ ai-packing:{courseId}:{yyyyMMdd}:{timeBucket}
 
 적용 정책은 다음과 같습니다.
 
-- 성공한 AI 응답만 캐시합니다.
+- 성공한 AI 응답은 4시간, 실패한 결과는 1분만 저장합니다. 실패하면 곧 다시 시도할 수 있습니다.
 - fallback/static 응답은 AI 결과처럼 캐시하지 않습니다.
 - 기본 TTL은 `AI_PACKING_CACHE_TTL=PT4H`입니다.
 - 동일한 코스, 날짜, 시간대 조건의 반복 요청은 외부 AI 호출 없이 캐시된 추천을 반환합니다.
@@ -180,6 +180,25 @@ AI가 답하지 않는 상황에서 기다리는 사람을 50명까지 늘리며
 | 정상으로 응답한 산 목록 | 120번 중 20번 | **120번 중 120번** |
 
 측정 방법과 검토한 다른 방법은 [결정 기록 0014](docs/adr/0014-release-resources-while-waiting-for-ai.md)에 있습니다.
+
+### 7. AI 병렬 호출과 동시 호출 수 제한
+
+수집 서버는 Redis Stream에서 요청을 꺼내 AI를 한 건씩 불렀습니다. 화면은 약 60초만 기다리므로, 서로 다른 코스의 요청이 몰리면 뒤쪽 사람은 추천을 받지 못했습니다.
+
+1. 요청마다 가상 스레드를 하나씩 쓰고, 동시에 부르는 수는 `Semaphore`로 5건까지 제한합니다.
+2. 빈자리가 난 만큼만 Stream에서 꺼냅니다.
+3. 처리하던 중 서버가 꺼져 끝나지 않은 요청은 2분 뒤 다시 처리하고, 끝난 요청은 Stream에서 지웁니다.
+
+5초 뒤에 답하는 가짜 AI 서버를 두고 서로 다른 코스 20건을 한꺼번에 요청했습니다.
+
+![AI 요청 20건을 한꺼번에 보냈을 때 수정 전후의 완성된 추천 수와 동시에 부른 수](docs/images/performance-ai-parallel-calls.png)
+
+| | 수정 전 | 수정 후 |
+| --- | --- | --- |
+| AI 추천을 받은 화면 | 20개 중 11개 | **20개 중 20개** |
+| 마지막으로 추천을 받은 시간 | 58.7초 (나머지는 시간 초과) | **22.5초** |
+
+측정 방법과 검토한 다른 방법은 [결정 기록 0015](docs/adr/0015-parallel-ai-calls-with-limit.md)에 있습니다.
 
 ## 프로젝트 구조
 
@@ -307,6 +326,8 @@ docker compose down -v
 | `OPENAI_MODEL` | AI 준비물 추천 모델 |
 | `REDIS_CACHE_ENABLED` | 코스 예보 Redis 캐시 사용 여부. 기본값 `false` |
 | `AI_PACKING_CACHE_TTL` | AI 준비물 추천 Redis 캐시 TTL. 기본값 `PT4H` |
+| `AI_PACKING_CACHE_ERROR_TTL` | 실패한 AI 추천 결과를 저장하는 시간. 기본값 `PT1M` |
+| `AI_PACKING_STREAM_CONCURRENCY` | 수집 서버가 AI를 동시에 부르는 최대 수. 기본값 `5` |
 | `JWT_SECRET_KEY` | JWT 서명 키 |
 | `GRAFANA_ADMIN_USER` | Grafana 관리자 계정 |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana 관리자 비밀번호 |
