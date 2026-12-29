@@ -15,7 +15,7 @@ import java.util.concurrent.Semaphore;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.PackingRecommendationRequest;
 import org.example.todayup.ai.PackingRecommendationResponse;
-import org.example.todayup.worker.ai.client.OpenAiPackingRecommendationClient;
+import org.example.todayup.worker.ai.client.ClaudePackingRecommendationClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.data.domain.Range;
@@ -40,7 +40,7 @@ public class PackingRecommendationStreamConsumer {
     private static final int MAX_DELIVERIES = 3;
 
     private final StringRedisTemplate redisTemplate;
-    private final OpenAiPackingRecommendationClient openAiPackingRecommendationClient;
+    private final ClaudePackingRecommendationClient claudePackingRecommendationClient;
     private final ObjectMapper objectMapper;
     private final Duration cacheTtl;
     private final Duration errorCacheTtl;
@@ -62,7 +62,7 @@ public class PackingRecommendationStreamConsumer {
 
     public PackingRecommendationStreamConsumer(
             StringRedisTemplate redisTemplate,
-            OpenAiPackingRecommendationClient openAiPackingRecommendationClient,
+            ClaudePackingRecommendationClient claudePackingRecommendationClient,
             @Value("${ai.packing.cache.ttl:PT4H}") Duration cacheTtl,
             @Value("${ai.packing.cache.error-ttl:PT1M}") Duration errorCacheTtl,
             @Value("${ai.packing.stream.key:ai-packing-recommendation-trigger}") String streamKey,
@@ -74,7 +74,7 @@ public class PackingRecommendationStreamConsumer {
             MeterRegistry meterRegistry
     ) {
         this.redisTemplate = redisTemplate;
-        this.openAiPackingRecommendationClient = openAiPackingRecommendationClient;
+        this.claudePackingRecommendationClient = claudePackingRecommendationClient;
         this.objectMapper = JsonMapper.builder().findAndAddModules().build();
         this.cacheTtl = cacheTtl;
         this.errorCacheTtl = errorCacheTtl;
@@ -213,7 +213,7 @@ public class PackingRecommendationStreamConsumer {
         try {
             PackingRecommendationRequest request = objectMapper.readValue(requestJson, PackingRecommendationRequest.class);
             aiGenerateAttemptCounter.increment();
-            PackingRecommendationResponse recommendation = openAiPackingRecommendationClient.generate(request)
+            PackingRecommendationResponse recommendation = claudePackingRecommendationClient.generate(request)
                     .filter(this::isAiRecommendation)
                     .filter(this::hasRecommendation)
                     .orElse(null);
