@@ -28,6 +28,7 @@
 | [0018](0018-jwt-secret-from-env.md) | JWT 비밀 키를 저장소에서 빼고, 키가 없으면 서버를 켜지 않는다 | 채택 | 2026-12-29 |
 | [0019](0019-forecast-cache-on-by-default.md) | 코스 예보 캐시와 스탬피드 잠금을 기본으로 켠다 | 채택 | 2026-12-29 |
 | [0020](0020-keep-course-ids-on-reload.md) | 초기 데이터를 다시 넣어도 코스 번호를 바꾸지 않는다 | 채택 | 2026-12-29 |
+| [0021](0021-together-hiking-votes-with-mysql-locks.md) | 함께 가기: 투표와 확정의 순서를 MySQL 행 잠금으로 지킨다 | 채택 | 2026-12-29 |
 
 ## 상태의 뜻
 
