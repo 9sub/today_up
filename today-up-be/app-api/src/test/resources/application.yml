@@ -18,3 +18,8 @@ spring:
 jwt:
   access-token-expiration-ms: 10800000
   secret-key: test-secret-key-test-secret-key-test-secret-key-test-secret-key
+
+# 테스트에는 Redis가 없다.
+redis:
+  cache:
+    enabled: false

@@ -77,7 +77,7 @@ course-forecast:{courseId}:{startDateTime}
 
 캐시를 켜면 첫 요청만 DB를 읽고 나머지 100번은 Redis에 저장한 응답을 돌려줍니다. 응답 시간의 중앙값은 57ms에서 25ms로 줄었지만, 요청이 적고 서버를 새로 띄운 직후라 참고용입니다.
 
-이 결과는 모두가 같은 코스와 출발 시각을 볼 때의 값입니다. 서로 다른 코스를 보면 코스와 출발 시각마다 첫 요청은 DB를 읽습니다. 캐시는 기본으로 꺼져 있고, `REDIS_CACHE_ENABLED=true`로 켭니다. 다시 측정하는 방법은 [모니터링 문서](today-up-be/MONITORING.md#redis-cache-experiment)에 있습니다.
+이 결과는 모두가 같은 코스와 출발 시각을 볼 때의 값입니다. 서로 다른 코스를 보면 코스와 출발 시각마다 첫 요청은 DB를 읽습니다. 캐시와 아래의 스탬피드 잠금은 기본으로 켜져 있습니다([결정 기록 0019](docs/adr/0019-forecast-cache-on-by-default.md)). 다시 측정하는 방법은 [모니터링 문서](today-up-be/MONITORING.md#redis-cache-experiment)에 있습니다.
 
 ### 2. 캐시 스탬피드 방지
 
@@ -344,7 +344,8 @@ docker compose down -v
 | `AI_PACKING_MODEL` | AI 준비물 추천 모델. 기본값 `claude-opus-5-6` |
 | `AI_PACKING_EFFORT` | 모델이 생각하는 정도(`low`~`max`). 기본값 `low` |
 | `AI_PACKING_TIMEOUT` | Claude의 답을 기다리는 최대 시간. 기본값 `PT50S` |
-| `REDIS_CACHE_ENABLED` | 코스 예보 Redis 캐시 사용 여부. 기본값 `false` |
+| `REDIS_CACHE_ENABLED` | 코스 예보 Redis 캐시 사용 여부. 기본값 `true` |
+| `REDIS_STAMPEDE_LOCK_ENABLED` | 캐시가 빈 순간에 한 요청만 DB를 읽게 하는 잠금. 기본값 `true` |
 | `AI_PACKING_CACHE_TTL` | AI 준비물 추천 Redis 캐시 TTL. 기본값 `PT4H` |
 | `AI_PACKING_CACHE_ERROR_TTL` | 실패한 AI 추천 결과를 저장하는 시간. 기본값 `PT1M` |
 | `AI_PACKING_STREAM_CONCURRENCY` | 수집 서버가 AI를 동시에 부르는 최대 수. 기본값 `5` |

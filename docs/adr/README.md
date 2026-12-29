@@ -26,6 +26,7 @@
 | [0016](0016-claude-for-packing-recommendation.md) | AI 준비물 추천을 GPT 대신 Claude Opus 5.6으로 만든다 | 채택 | 2026-12-28 |
 | [0017](0017-request-ai-once.md) | 같은 추천을 여러 명이 동시에 원해도 AI 요청은 한 번만 등록한다 | 채택 | 2026-12-29 |
 | [0018](0018-jwt-secret-from-env.md) | JWT 비밀 키를 저장소에서 빼고, 키가 없으면 서버를 켜지 않는다 | 채택 | 2026-12-29 |
+| [0019](0019-forecast-cache-on-by-default.md) | 코스 예보 캐시와 스탬피드 잠금을 기본으로 켠다 | 채택 | 2026-12-29 |
 
 ## 상태의 뜻
 
