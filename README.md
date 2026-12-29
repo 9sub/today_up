@@ -28,7 +28,7 @@
 | --- | --- |
 | Frontend | Vue 3, TypeScript, Vite, Vue Router, TanStack Vue Query, Emotion CSS |
 | Backend API | Java 21, Spring Boot 4, Spring Web MVC, Spring Security, Spring Data JPA, Spring Data Redis |
-| Worker | Spring Batch, Scheduler, KMA API 연동, Redis Stream Consumer, OpenAI API 연동 |
+| Worker | Spring Batch, Scheduler, KMA API 연동, Redis Stream Consumer, Claude API 연동 |
 | Database/Cache | MySQL 8.4, Redis 7.4 |
 | Infra/Monitoring | Docker Compose, Nginx, Prometheus, Grafana, cAdvisor, MySQL Exporter |
 
@@ -321,9 +321,10 @@ docker compose down -v
 | `KMA_API_KEY_SHORT` | 단기 예보 API 키 |
 | `KMA_API_KEY_ULTRA` | 초단기 예보 API 키 |
 | `KMA_API_KEY_MIDTERM` | 중기 예보 API 키 |
-| `OPENAI_API_KEY` | OpenAI API 키 |
-| `OPENAI_BASE_URL` | OpenAI 호환 API base URL |
-| `OPENAI_MODEL` | AI 준비물 추천 모델 |
+| `ANTHROPIC_API_KEY` | Claude API 키. 비워 두면 AI 준비물 추천을 만들지 않음 |
+| `AI_PACKING_MODEL` | AI 준비물 추천 모델. 기본값 `claude-opus-5-6` |
+| `AI_PACKING_EFFORT` | 모델이 생각하는 정도(`low`~`max`). 기본값 `low` |
+| `AI_PACKING_TIMEOUT` | Claude의 답을 기다리는 최대 시간. 기본값 `PT50S` |
 | `REDIS_CACHE_ENABLED` | 코스 예보 Redis 캐시 사용 여부. 기본값 `false` |
 | `AI_PACKING_CACHE_TTL` | AI 준비물 추천 Redis 캐시 TTL. 기본값 `PT4H` |
 | `AI_PACKING_CACHE_ERROR_TTL` | 실패한 AI 추천 결과를 저장하는 시간. 기본값 `PT1M` |

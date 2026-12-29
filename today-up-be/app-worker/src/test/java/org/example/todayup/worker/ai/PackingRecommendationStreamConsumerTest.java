@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.example.todayup.ai.PackingRecommendationResponse;
-import org.example.todayup.worker.ai.client.OpenAiPackingRecommendationClient;
+import org.example.todayup.worker.ai.client.ClaudePackingRecommendationClient;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +50,7 @@ class PackingRecommendationStreamConsumerTest {
     private static LettuceConnectionFactory connectionFactory;
     private static StringRedisTemplate redis;
 
-    private final OpenAiPackingRecommendationClient ai = mock(OpenAiPackingRecommendationClient.class);
+    private final ClaudePackingRecommendationClient ai = mock(ClaudePackingRecommendationClient.class);
 
     @BeforeAll
     static void connect() {
