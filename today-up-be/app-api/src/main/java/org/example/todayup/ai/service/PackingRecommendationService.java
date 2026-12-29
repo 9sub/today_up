@@ -8,7 +8,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todayup.ai.PackingRecommendationCacheKeys;
@@ -16,8 +15,9 @@ import org.example.todayup.ai.PackingRecommendationRequest;
 import org.example.todayup.ai.PackingRecommendationResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -30,6 +30,23 @@ public class PackingRecommendationService {
     private static final int SSE_MAX_ATTEMPTS = 60;
     private static final long SSE_POLL_DELAY_MILLIS = 1_000L;
 
+    /**
+     * "만드는 중" 표시가 없을 때만 표시를 남기고 AI 요청을 등록한다. 먼저 온 한 명만 1을 받는다.
+     * 표시와 등록을 한 번에 실행해, 그 사이에 서버가 꺼져 표시만 남는 일을 막는다.
+     */
+    private static final RedisScript<Long> REQUEST_ONCE = new DefaultRedisScript<>("""
+            if not redis.call('SET', KEYS[1], ARGV[1], 'NX', 'EX', ARGV[2]) then
+              return 0
+            end
+            local added = redis.pcall('XADD', KEYS[2], '*',
+              'requestId', ARGV[3], 'cacheKey', KEYS[1], 'cacheTtlSeconds', ARGV[4], 'request', ARGV[5])
+            if type(added) == 'table' and added.err then
+              redis.call('DEL', KEYS[1])
+              return added
+            end
+            return 1
+            """, Long.class);
+
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
     private final boolean cacheEnabled;
@@ -40,6 +57,7 @@ public class PackingRecommendationService {
     private final Counter cacheReadErrorCounter;
     private final Counter fallbackCounter;
     private final Counter streamPublishCounter;
+    private final Counter streamPublishDuplicateCounter;
     private final Counter streamPublishErrorCounter;
 
     public PackingRecommendationService(
@@ -59,6 +77,7 @@ public class PackingRecommendationService {
         this.cacheReadErrorCounter = createCounter(meterRegistry, "cache_read_error");
         this.fallbackCounter = createCounter(meterRegistry, "fallback");
         this.streamPublishCounter = createCounter(meterRegistry, "stream_publish");
+        this.streamPublishDuplicateCounter = createCounter(meterRegistry, "stream_publish_duplicate");
         this.streamPublishErrorCounter = createCounter(meterRegistry, "stream_publish_error");
     }
 
@@ -71,9 +90,8 @@ public class PackingRecommendationService {
         }
 
         if (!isPending(cached)) {
-            boolean published = publishAiRecommendationTrigger(cacheKey, request);
-            if (published) {
-                return createPendingRecommendation();
+            if (requestAiOnce(cacheKey, request)) {
+                return PackingRecommendationResponse.pending();
             }
             fallbackCounter.increment();
             return createErrorRecommendation("AI 준비물 추천 요청을 큐에 등록하지 못했습니다.");
@@ -139,7 +157,14 @@ public class PackingRecommendationService {
             PackingRecommendationResponse response = objectMapper.readValue(cachedValue, PackingRecommendationResponse.class);
             cacheHitCounter.increment();
             return response;
-        } catch (RuntimeException | JsonProcessingException exception) {
+        } catch (JsonProcessingException exception) {
+            // 읽을 수 없는 값이 남아 있으면 새 요청을 등록하지 못하므로 지운다.
+            cacheReadErrorCounter.increment();
+            log.warn("Delete unreadable AI packing recommendation cache. cacheKey={}, reason={}",
+                    cacheKey, exception.getMessage());
+            redisTemplate.delete(cacheKey);
+            return null;
+        } catch (RuntimeException exception) {
             cacheReadErrorCounter.increment();
             log.debug("Failed to read AI packing recommendation cache. cacheKey={}, reason={}",
                     cacheKey, exception.getMessage());
@@ -147,7 +172,8 @@ public class PackingRecommendationService {
         }
     }
 
-    private boolean publishAiRecommendationTrigger(String cacheKey, PackingRecommendationRequest request) {
+    /** 같은 추천을 여러 명이 동시에 원해도 AI 요청은 한 번만 등록한다. 이미 등록돼 있어도 true를 돌려준다. */
+    private boolean requestAiOnce(String cacheKey, PackingRecommendationRequest request) {
         if (!cacheEnabled) {
             return false;
         }
@@ -155,20 +181,20 @@ public class PackingRecommendationService {
             return false;
         }
         try {
-            redisTemplate.opsForValue().set(
-                    cacheKey,
-                    objectMapper.writeValueAsString(createPendingRecommendation()),
-                    Duration.ofMinutes(2)
+            Long registered = redisTemplate.execute(
+                    REQUEST_ONCE,
+                    List.of(cacheKey, streamKey),
+                    objectMapper.writeValueAsString(PackingRecommendationResponse.pending()),
+                    String.valueOf(PackingRecommendationResponse.PENDING_TTL.toSeconds()),
+                    UUID.randomUUID().toString(),
+                    String.valueOf(cacheTtl.toSeconds()),
+                    objectMapper.writeValueAsString(request)
             );
-            redisTemplate.opsForStream().add(StreamRecords.newRecord()
-                    .ofMap(Map.of(
-                            "requestId", UUID.randomUUID().toString(),
-                            "cacheKey", cacheKey,
-                            "cacheTtlSeconds", String.valueOf(cacheTtl.toSeconds()),
-                            "request", objectMapper.writeValueAsString(request)
-                    ))
-                    .withStreamKey(streamKey));
-            streamPublishCounter.increment();
+            if (Long.valueOf(1).equals(registered)) {
+                streamPublishCounter.increment();
+            } else {
+                streamPublishDuplicateCounter.increment();
+            }
             return true;
         } catch (RuntimeException | JsonProcessingException exception) {
             streamPublishErrorCounter.increment();
@@ -190,16 +216,6 @@ public class PackingRecommendationService {
         return Counter.builder("todayup_ai_packing_events")
                 .tag("result", result)
                 .register(meterRegistry);
-    }
-
-    private PackingRecommendationResponse createPendingRecommendation() {
-        return new PackingRecommendationResponse(
-                "AI 준비물 추천을 생성 중입니다.",
-                List.of(),
-                List.of(),
-                List.of(),
-                "PENDING"
-        );
     }
 
     private PackingRecommendationResponse createErrorRecommendation(String message) {

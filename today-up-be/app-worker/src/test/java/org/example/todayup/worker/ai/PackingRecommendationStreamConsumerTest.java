@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.example.todayup.ai.PackingRecommendationResponse;
 import org.example.todayup.worker.ai.client.ClaudePackingRecommendationClient;
 import org.junit.jupiter.api.AfterAll;
@@ -42,6 +44,8 @@ class PackingRecommendationStreamConsumerTest {
     private static final Duration LONG_IDLE = Duration.ofMinutes(2);
     private static final PackingRecommendationResponse AI_ANSWER = new PackingRecommendationResponse(
             "추천", List.of("아이젠"), List.of(), List.of(), "AI");
+    private static final String AI_ANSWER_JSON =
+            "{\"summary\":\"추천\",\"essentials\":[\"아이젠\"],\"optionalItems\":[],\"cautionItems\":[],\"source\":\"AI\"}";
 
     @Container
     private static final GenericContainer<?> REDIS =
@@ -171,6 +175,53 @@ class PackingRecommendationStreamConsumerTest {
         assertThat(remainingCount()).isZero();
         assertThat(unfinishedCount()).isZero();
         verify(ai, never()).generate(any());
+    }
+
+    @Test
+    void doesNotCallAiWhenTheAnswerIsAlreadySaved() throws Exception {
+        PackingRecommendationStreamConsumer consumer = consumer(5, LONG_IDLE);
+        redis.opsForValue().set("result:1", AI_ANSWER_JSON, Duration.ofHours(4));
+        request(1);
+
+        consumer.poll();
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> remainingCount() == 0);
+        verify(ai, never()).generate(any());
+        assertThat(redis.opsForValue().get("result:1")).isEqualTo(AI_ANSWER_JSON);
+        assertThat(redis.getExpire("result:1")).isGreaterThan(3 * 60 * 60);
+    }
+
+    @Test
+    void callsAiAgainWhenOnlyAFailureIsSaved() throws Exception {
+        when(ai.generate(any())).thenReturn(Optional.of(AI_ANSWER));
+        PackingRecommendationStreamConsumer consumer = consumer(5, LONG_IDLE);
+        redis.opsForValue().set("result:1", AI_ANSWER_JSON.replace("\"AI\"", "\"AI_ERROR\""), Duration.ofMinutes(1));
+        request(1);
+
+        consumer.poll();
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> remainingCount() == 0);
+        assertThat(redis.opsForValue().get("result:1")).contains("\"source\":\"AI\"");
+    }
+
+    @Test
+    void keepsThePendingMarkAliveWhileCallingAi() throws Exception {
+        // 오래 밀려 표시가 이미 사라졌어도, 만드는 동안에는 다시 있어야 다른 사람이 또 요청하지 않는다.
+        AtomicReference<String> mark = new AtomicReference<>();
+        AtomicLong markSeconds = new AtomicLong();
+        when(ai.generate(any())).thenAnswer(invocation -> {
+            mark.set(redis.opsForValue().get("result:1"));
+            markSeconds.set(redis.getExpire("result:1"));
+            return Optional.of(AI_ANSWER);
+        });
+        PackingRecommendationStreamConsumer consumer = consumer(5, LONG_IDLE);
+        request(1);
+
+        consumer.poll();
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> remainingCount() == 0);
+        assertThat(mark.get()).contains("PENDING");
+        assertThat(markSeconds.get()).isBetween(100L, 120L);
     }
 
     private PackingRecommendationStreamConsumer consumer(int concurrency, Duration reclaimIdle) {
