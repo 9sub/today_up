@@ -4,6 +4,7 @@ import WarningBadge from '../components/WarningBadge.vue';
 import WarningMap from '../components/WarningMap.vue';
 import { useCurrentWarnings } from '../composables/useWarnings';
 import type { MountainWarnings, Warning } from '../types/warningTypes';
+import { groupByProvince } from '../utils/warningAreas';
 import {
   checkedAtLabel, effectiveLabel, groupWarnings, releaseLabel, type WarningGroup,
 } from '../utils/warnings';
@@ -14,9 +15,17 @@ interface Row {
   mountain?: MountainWarnings;
 }
 
+// 지역이 이보다 많으면 시도별 개수만 적고, 카드를 눌렀을 때 이름을 모두 보여 준다.
+const MAX_AREAS_WITHOUT_SUMMARY = 6;
+
 const query = useCurrentWarnings();
 const data = computed(() => query.data.value);
 const unavailable = computed(() => query.isError.value || data.value?.available === false);
+
+const allWarnings = computed(() => [
+  ...(data.value?.mountains ?? []).flatMap((mountain) => mountain.warnings),
+  ...(data.value?.otherRegions ?? []),
+]);
 
 const sections = computed(() => [
   {
@@ -37,8 +46,8 @@ const selectedKey = ref<string | null>(null);
 const selected = computed(() => rows.value.find((row) => row.key === selectedKey.value) ?? null);
 
 function toRows(warnings: Warning[], mountain?: MountainWarnings): Row[] {
-  return groupWarnings(warnings).map((warning) => ({
-    key: [mountain?.mountainId, warning.title, warning.effectiveFrom, warning.regionIds[0]].join('|'),
+  return groupWarnings(warnings, allWarnings.value).map((warning) => ({
+    key: [mountain?.mountainId, warning.title, warning.effectiveFrom, warning.regionId].join('|'),
     warning,
     mountain,
   }));
@@ -90,7 +99,26 @@ function toggle(key: string) {
             </span>
           </span>
           <strong v-if="mountain">{{ mountain.mountainName }}</strong>
-          <span class="area">{{ warning.regionNames.join(' · ') }}</span>
+          <span v-if="warning.areas.length <= MAX_AREAS_WITHOUT_SUMMARY" class="area">
+            {{ warning.areas.map((area) => area.name).join(' · ') }}
+          </span>
+          <template v-else-if="key === selected?.key">
+            <span class="provinces">
+              <template v-for="{ province, names } in groupByProvince(warning.areas)" :key="province">
+                <b>{{ province }}</b>
+                <span>{{ names.join(' · ') }}</span>
+              </template>
+            </span>
+            <span class="more">접기 ▴</span>
+          </template>
+          <span v-else class="summary">
+            <span class="counts">
+              <span v-for="{ province, names } in groupByProvince(warning.areas)" :key="province">
+                <b>{{ province }}</b> {{ names.length }}곳
+              </span>
+            </span>
+            <span class="more">펼치기 ▾</span>
+          </span>
         </button>
       </section>
     </div>
@@ -212,6 +240,49 @@ small {
 
 .top + .area {
   margin-top: 0.6rem;
+}
+
+.summary {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 0.7rem;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  color: var(--grey-80);
+  font-size: 0.92rem;
+}
+
+.provinces {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.55rem 0.9rem;
+  margin-top: 0.8rem;
+  color: var(--grey-80);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.card b {
+  color: var(--grey-100);
+  font-weight: 700;
+}
+
+.more {
+  flex: none;
+  color: var(--grey-70);
+  font-size: 0.8rem;
+}
+
+.provinces + .more {
+  display: block;
+  margin-top: 0.5rem;
+  text-align: right;
 }
 
 /* 가로로 든 휴대폰처럼 낮은 화면에서는 지도가 목록을 다 가리므로 붙여 두지 않는다. */

@@ -15,7 +15,7 @@ function overlapLabel(group: WarningGroup) {
 }
 
 function detail(group: WarningGroup) {
-  return [group.regionNames.join('·'), effectiveLabel(group), releaseLabel(group)].filter(Boolean).join(' · ');
+  return [group.areas.map((area) => area.name).join('·'), effectiveLabel(group), releaseLabel(group)].filter(Boolean).join(' · ');
 }
 </script>
 

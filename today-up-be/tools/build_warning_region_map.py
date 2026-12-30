@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""특보 화면 지도에 쓰는 특보구역 경계를 만든다. 결과: today-up-fe/src/assets/warning-regions.json
+"""특보 화면에 쓰는 특보구역 자료를 만든다. 결과는 today-up-fe/src/assets에 둔다.
+
+- warning-regions.json: 지도에 그릴 구역 경계
+- warning-cities.json: 여러 구역으로 나뉜 시군. 모두 같은 특보일 때 시군 이름 하나로 적는 데 쓴다.
+
+경계를 만드는 방법
 
 1. 읍면동 경계에서, 같은 특보구역끼리 맞닿은 선을 지우고 나머지를 구역의 경계로 쓴다.
 2. 제주도와 구례군은 높이로 나뉜다. 지형 높이를 격자로 받아 등고선을 긋고, 읍면동 경계와 만나는 곳에서 잘라 쓴다.
@@ -22,7 +27,7 @@ from pathlib import Path
 
 from build_course_highest_points import fetch_elevations, point_key
 from warning_regions import GURYE_MOUNTAIN_M, ISLANDS, JEJU_MIDDLE_M, JEJU_MOUNTAIN_M, is_split_by_height, \
-    read_region_ids, region_name
+    read_full_names, read_region_ids, region_name, split_cities
 
 TOLERANCE_DEG = 0.0015
 # 이보다 작은 섬은 뺀다(약 0.2㎢). 구역에서 가장 큰 땅과 KEEP_BOXES 안의 섬은 남긴다.
@@ -394,7 +399,13 @@ def height_points():
             for i in range(round((east - west) / HEIGHT_GRID_DEG) + 1)]
 
 
-def build(boundary: Path, regions: Path, cache: Path, output: Path, now: str):
+def write_json(path: Path, data):
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    path.write_text(text + "\n", encoding="utf-8", newline="\n")
+    print(f"Wrote {path}: {len(text) / 1024:.1f}KB")
+
+
+def build(boundary: Path, regions: Path, cache: Path, output: Path, cities_output: Path, now: str):
     region_ids = read_region_ids(regions, now)
     lands = read_lands(boundary)
     contours = Contours(fetch_elevations(height_points(), cache))
@@ -426,9 +437,8 @@ def build(boundary: Path, regions: Path, cache: Path, output: Path, now: str):
         "provinceLines": "".join(svg_path(points, False) for _, is_province, points in lines if is_province),
         "regions": result,
     }
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    output.write_text(text + "\n", encoding="utf-8", newline="\n")
-    print(f"Wrote {output}: {len(result)} regions, {len(text) // 1024}KB")
+    write_json(output, data)
+    write_json(cities_output, split_cities(region_ids, read_full_names(regions)))
 
 
 def main():
@@ -438,10 +448,12 @@ def main():
     parser.add_argument("--regions", required=True, type=Path)
     parser.add_argument("--cache", type=Path, default=Path(__file__).parent / ".cache" / "elevations-srtm30m.json")
     parser.add_argument("--output", type=Path, default=repo / "today-up-fe" / "src" / "assets" / "warning-regions.json")
+    parser.add_argument("--cities-output", type=Path,
+                        default=repo / "today-up-fe" / "src" / "assets" / "warning-cities.json")
     parser.add_argument("--now", default=datetime.now().strftime("%Y%m%d%H%M"),
                         help="이 시각(년월일시분)에 유효한 구역을 쓴다")
     args = parser.parse_args()
-    build(args.boundary, args.regions, args.cache, args.output, args.now)
+    build(args.boundary, args.regions, args.cache, args.output, args.cities_output, args.now)
 
 
 if __name__ == "__main__":
