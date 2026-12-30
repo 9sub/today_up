@@ -21,9 +21,9 @@ const router = createRouter({
     { path: '/alert', component: AlertPage },
     { path: '/login', component: LoginPage },
     { path: '/register', component: RegisterPage },
-    { path: '/together', component: TogetherListPage, meta: { requiresLogin: true } },
+    // 링크를 받은 친구도 로그인 없이 연다. 만들 때만 로그인이 필요하다.
+    { path: '/together', component: TogetherListPage },
     { path: '/together/new', component: TogetherCreatePage, meta: { requiresLogin: true } },
-    // 여기부터는 링크를 받은 친구도 로그인 없이 연다.
     { path: '/together/:linkToken', component: TogetherPlanPage },
     { path: '/together/:linkToken/share', component: TogetherSharePage },
     { path: '/report', component: ReportPage },
