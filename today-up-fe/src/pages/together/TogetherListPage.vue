@@ -2,13 +2,13 @@
 import { computed } from 'vue';
 import AvatarStack from '../../components/together/AvatarStack.vue';
 import TogetherLayout from '../../components/together/TogetherLayout.vue';
-import { useMyHikingPlans } from '../../composables/useHikingPlans';
+import { useHikingPlanList } from '../../composables/useHikingPlans';
 import type { HikingPlan } from '../../types/hikingTypes';
 import { confirmedCandidateOf, dayLabel, isPastPlan, mountainNames, timeLabel, voterCount } from '../../utils/hiking';
 
-const plansQuery = useMyHikingPlans();
+const { isLoggedIn, plans: hikingPlans, isLoading, error } = useHikingPlanList();
 
-const plans = computed(() => (plansQuery.data.value ?? []).map((plan) => ({ ...toCard(plan), isPast: isPastPlan(plan) })));
+const plans = computed(() => hikingPlans.value.map((plan) => ({ ...toCard(plan), isPast: isPastPlan(plan) })));
 const upcoming = computed(() => plans.value.filter(({ isPast }) => !isPast));
 const past = computed(() => plans.value.filter(({ isPast }) => isPast));
 
@@ -22,14 +22,16 @@ function toCard(plan: HikingPlan) {
     title: plan.title,
     imageUrl: shown?.mountainImageUrl,
     isConfirmed: !!confirmed,
-    date: confirmed ? `${dayLabel(confirmed.startAt)} ${timeLabel(confirmed.startAt)}` : '',
+    eyebrow: confirmed
+      ? `${dayLabel(confirmed.startAt)} ${timeLabel(confirmed.startAt)}`
+      : plan.host ? '' : `${plan.hostName} 님의 초대`,
     detail: confirmed ? `${confirmed.mountainName} ${confirmed.courseName}` : `${mountainNames(plan)} · 후보 ${plan.candidates.length}개`,
     pastDetail: shown ? `${dayLabel(shown.startAt)} · ${shown.mountainName}` : '',
     voters,
     voterLabel: confirmed
       ? `${confirmed.participantIds.length}명이 함께 가요`
       : voterCount(plan) ? `${voterCount(plan)}명이 골랐어요` : '아직 고른 친구가 없어요',
-    to: { path: `/together/${plan.linkToken}`, query: confirmed ? {} : { view: 'decide' } },
+    to: { path: `/together/${plan.linkToken}`, query: plan.host && !confirmed ? { view: 'decide' } : {} },
   };
 }
 </script>
@@ -41,8 +43,8 @@ function toCard(plan: HikingPlan) {
       <RouterLink class="tg-button fit new" to="/together/new">+ 새 산행</RouterLink>
     </div>
 
-    <p v-if="plansQuery.isPending.value" class="tg-sub">산행을 불러오고 있어요.</p>
-    <p v-else-if="plansQuery.isError.value" class="tg-error" role="alert">{{ plansQuery.error.value?.message }}</p>
+    <p v-if="isLoading" class="tg-sub">산행을 불러오고 있어요.</p>
+    <p v-else-if="error" class="tg-error" role="alert">{{ error.message }}</p>
     <div v-else-if="!plans.length" class="empty">
       <strong>친구들과 갈 날을 정해 보세요</strong>
       <p class="tg-sub">후보를 넣고 링크를 보내면 친구들이 갈 수 있는 날을 골라요.</p>
@@ -54,7 +56,7 @@ function toCard(plan: HikingPlan) {
           <img v-if="plan.imageUrl" :src="plan.imageUrl" alt="" />
           <span class="tag" :class="{ open: !plan.isConfirmed }">{{ plan.isConfirmed ? '확정' : '고르는 중' }}</span>
           <div class="text">
-            <p v-if="plan.date" class="date">{{ plan.date }}</p>
+            <p v-if="plan.eyebrow" class="date">{{ plan.eyebrow }}</p>
             <h2>{{ plan.title }}</h2>
             <p class="detail">{{ plan.detail }}</p>
             <div class="tg-row voters">
@@ -77,6 +79,10 @@ function toCard(plan: HikingPlan) {
         </li>
       </ul>
     </section>
+
+    <p v-if="!isLoggedIn" class="login">
+      내가 만든 산행은 <RouterLink :to="{ path: '/login', query: { redirect: '/together' } }">로그인</RouterLink>하면 보여요.
+    </p>
   </TogetherLayout>
 </template>
 
@@ -143,6 +149,18 @@ function toCard(plan: HikingPlan) {
 
 section {
   margin-top: 1.75rem;
+}
+
+.login {
+  margin-top: 1.75rem;
+  color: var(--grey-70);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.login a {
+  color: var(--primary-normal);
+  font-weight: 700;
 }
 
 .past {

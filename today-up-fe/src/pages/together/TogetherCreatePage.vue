@@ -41,10 +41,14 @@ function submit() {
 <template>
   <TogetherLayout>
     <form @submit.prevent="submit">
-      <label class="title">
-        <span class="tg-label">새 산행</span>
-        <input v-model="title" class="tg-title" :maxlength="MAX_TITLE_LENGTH" placeholder="산행 이름" autocomplete="off" />
-      </label>
+      <input
+        v-model="title"
+        class="tg-title name"
+        :maxlength="MAX_TITLE_LENGTH"
+        placeholder="산행 이름"
+        aria-label="산행 이름"
+        autocomplete="off"
+      />
 
       <div class="columns">
         <section>
@@ -92,10 +96,9 @@ function submit() {
 </template>
 
 <style scoped>
-.title input {
+.name {
   box-sizing: border-box;
   width: 100%;
-  margin-top: 0.4rem;
   padding: 0 0 0.65rem;
   border: 0;
   border-bottom: 2px solid var(--primary-normal);
@@ -104,7 +107,7 @@ function submit() {
   background: none;
 }
 
-.title input::placeholder {
+.name::placeholder {
   color: var(--grey-40);
 }
 
@@ -191,7 +194,7 @@ li button {
 }
 
 @media (min-width: 900px) {
-  .title input {
+  .name {
     padding-bottom: 0.75rem;
   }
 

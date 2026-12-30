@@ -1,7 +1,9 @@
 import { computed, type Ref } from 'vue';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { HikingCandidateDraft, HikingPlan } from '../types/hikingTypes';
 import { ApiError, apiRequest } from '../utils/apiRequest';
+import { openedPlans } from '../utils/openedPlans';
+import { validateAccessToken } from '../utils/utils';
 
 // 친구가 고른 것이 새로고침 없이 보이도록 다시 묻는 간격. 창이 뒤로 가 있으면 묻지 않는다.
 const REFRESH_MS = 10 * 1000;
@@ -23,18 +25,45 @@ const toRequest = ({ courseId, startAt }: HikingCandidateDraft) => ({ courseId, 
 const isFinalError = (error: Error | null) => error instanceof ApiError && error.status < 500;
 const retry = (failureCount: number, error: Error) => !isFinalError(error) && failureCount < 2;
 
-export function useMyHikingPlans() {
-  return useQuery<HikingPlan[], Error>({
+const fetchPlan = (linkToken: string) =>
+  apiRequest<HikingPlan>('GET', planUrl(linkToken), { headers: participantHeaders(linkToken) });
+
+/** 내가 만든 산행(로그인했을 때)과 이 브라우저에서 링크로 열어 본 산행을 함께 돌려준다. */
+export function useHikingPlanList() {
+  const isLoggedIn = validateAccessToken();
+  const mine = useQuery<HikingPlan[], Error>({
     queryKey: ['my-hiking-plans'],
     queryFn: () => apiRequest('GET', '/api/users/me/hiking-plans'),
+    enabled: isLoggedIn,
     retry,
   });
+  const opened = useQueries({
+    queries: openedPlans().map((linkToken) => ({
+      queryKey: planKey(linkToken),
+      queryFn: () => fetchPlan(linkToken),
+      retry,
+    })),
+  });
+
+  return {
+    isLoggedIn,
+    plans: computed(() => {
+      const myPlans = (isLoggedIn && mine.data.value) || [];
+      const myLinks = new Set(myPlans.map(({ linkToken }) => linkToken));
+      const openedPlanList = opened.value.flatMap(({ data }) => (data && !myLinks.has(data.linkToken) ? [data] : []));
+      return [...myPlans, ...openedPlanList];
+    }),
+    isLoading: computed(() => mine.isLoading.value || opened.value.some(({ isLoading }) => isLoading)),
+    // 없어진 산행은 알리지 않고 목록에서만 뺀다.
+    error: computed(() =>
+      mine.error.value ?? opened.value.find(({ error }) => error && !isFinalError(error))?.error ?? null),
+  };
 }
 
 export function useHikingPlan(linkToken: Ref<string>) {
   return useQuery<HikingPlan, Error>({
     queryKey: computed(() => planKey(linkToken.value)),
-    queryFn: () => apiRequest('GET', planUrl(linkToken.value), { headers: participantHeaders(linkToken.value) }),
+    queryFn: () => fetchPlan(linkToken.value),
     retry,
     refetchInterval: ({ state }) => (isFinalError(state.error) ? false : REFRESH_MS),
   });
