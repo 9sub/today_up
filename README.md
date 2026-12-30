@@ -406,6 +406,13 @@ pnpm dev
 | `GET` | `/api/card/course/{courseId}/packing-recommendation/stream` | AI 준비물 추천 SSE 스트림 |
 | `GET` | `/api/courses/{courseId}/warnings` | 산행 시간과 겹치는 기상 특보 |
 | `GET` | `/api/warnings` | 산별·지역별 현재 기상 특보 |
+| `POST` | `/api/hiking-plans` | 함께 가기: 산행 만들기 (로그인) |
+| `GET` | `/api/users/me/hiking-plans` | 함께 가기: 내가 만든 산행 (로그인) |
+| `GET` | `/api/hiking-plans/{linkToken}` | 함께 가기: 링크로 산행 보기 |
+| `POST` | `/api/hiking-plans/{linkToken}/participants` | 함께 가기: 이름 적고 참여 |
+| `PUT`, `DELETE` | `/api/hiking-plans/{linkToken}/candidates/{candidateId}/vote` | 함께 가기: 갈 수 있는 후보 고르기, 취소 |
+| `POST` | `/api/hiking-plans/{linkToken}/candidates` | 함께 가기: 후보 추가 (만든 사람) |
+| `PUT`, `DELETE` | `/api/hiking-plans/{linkToken}/confirmation` | 함께 가기: 확정, 확정 취소 (만든 사람) |
 
 상세 스펙은 실행 후 Swagger UI에서 확인할 수 있습니다.
 
