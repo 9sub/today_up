@@ -61,8 +61,9 @@ function toggle(key: string) {
       v-if="!unavailable && rows.length"
       class="map"
       :warnings="rows.map((row) => row.warning)"
-      :mountains="data?.mountains ?? []"
-      :selected="selected"
+      :mountains="data?.mountainLocations ?? []"
+      :warned-mountain-ids="data?.mountains.map((mountain) => mountain.mountainId) ?? []"
+      :selected="selected && { warning: selected.warning, mountainId: selected.mountain?.mountainId }"
       @show-all="selectedKey = null"
     />
     <p v-if="unavailable" class="message" role="status">

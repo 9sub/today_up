@@ -10,8 +10,7 @@ public interface CourseWarningRegionJpaRepository
 
     /** 산마다 코스들이 걸리는 구역을 모은 것. */
     @Query("""
-            select distinct m.id as mountainId, m.name as mountainName,
-                   m.latitude as latitude, m.longitude as longitude, r.regionId as regionId
+            select distinct m.id as mountainId, m.name as mountainName, r.regionId as regionId
             from CourseWarningRegionEntity r
             join CourseEntity c on c.id = r.courseId
             join c.mountainEntity m
@@ -23,10 +22,6 @@ public interface CourseWarningRegionJpaRepository
         Long getMountainId();
 
         String getMountainName();
-
-        Double getLatitude();
-
-        Double getLongitude();
 
         String getRegionId();
     }

@@ -14,9 +14,14 @@ export interface Warning {
 export interface MountainWarnings {
   mountainId: number;
   mountainName: string;
-  latitude: number | null;
-  longitude: number | null;
   warnings: Warning[];
+}
+
+export interface MountainLocation {
+  mountainId: number;
+  mountainName: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface CurrentWarnings {
@@ -24,6 +29,8 @@ export interface CurrentWarnings {
   available: boolean;
   mountains: MountainWarnings[];
   otherRegions: Warning[];
+  // 특보가 없는 산도 들어 있다.
+  mountainLocations: MountainLocation[];
 }
 
 export interface CourseWarnings {

@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import useWarningRegions from '../composables/useWarningRegions';
-import type { MapBox, MountainWarnings, Warning } from '../types/warningTypes';
-import { fitView, LabelPlacer, severity, toScreenBox, unionBox } from '../utils/warningMap';
+import type { MapBox, MountainLocation, Warning } from '../types/warningTypes';
+import { fitView, LabelPlacer, MINOR_FONT_SIZE, severity, toScreenBox, unionBox } from '../utils/warningMap';
 import type { WarningGroup } from '../utils/warnings';
 
 const props = defineProps<{
   warnings: WarningGroup[];
-  mountains: MountainWarnings[];
+  mountains: MountainLocation[];
+  warnedMountainIds: number[];
   // 고른 특보. 없으면 전국을 보여 준다.
-  selected: { warning: WarningGroup; mountain?: MountainWarnings } | null;
+  selected: { warning: WarningGroup; mountainId?: number } | null;
 }>();
 defineEmits<{ showAll: [] }>();
 
@@ -80,25 +81,39 @@ const areas = computed(() => {
     .sort((a, b) => Number(b.isDimmed) - Number(a.isDimmed) || severity(a.level) - severity(b.level));
 });
 
+// 산은 모두 표시하고, 특보가 있는 산(특보를 골랐으면 그 산)만 눈에 띄게 한다.
 const peaks = computed(() => {
   if (!data.value || !view.value) return [];
   const { west, north, xScale, yScale } = data.value.projection;
   const { scale, x, y } = view.value;
-  const mountains = props.selected ? [props.selected.mountain] : props.mountains;
-  return mountains.flatMap((mountain) => (mountain?.latitude == null || mountain.longitude == null ? [] : [{
-    name: mountain.mountainName,
-    x: (mountain.longitude - west) * xScale * scale + x,
-    y: (north - mountain.latitude) * yScale * scale + y,
-  }]));
+  const activeIds = props.selected ? [props.selected.mountainId] : props.warnedMountainIds;
+  return props.mountains
+    .map((mountain) => ({
+      name: mountain.mountainName,
+      isActive: activeIds.includes(mountain.mountainId),
+      x: (mountain.longitude - west) * xScale * scale + x,
+      y: (north - mountain.latitude) * yScale * scale + y,
+    }))
+    .sort((a, b) => Number(a.isActive) - Number(b.isActive));
 });
 
 const labels = computed(() => {
   if (!data.value || !view.value) return [];
   const { regions } = data.value;
-  const taken = peaks.value.map(({ x, y }): MapBox => [x - 8, y - 8, x + 8, y + 7]);
+  const taken = peaks.value.map(({ x, y, isActive }): MapBox => (
+    isActive ? [x - 8, y - 8, x + 8, y + 7] : [x - 5, y - 5, x + 5, y + 4]));
   if (props.selected) taken.push(BUTTON_BOX);
   const placer = new LabelPlacer(width.value, height.value, taken);
-  const names = peaks.value.map((peak) => placer.placeBeside(peak.name, peak.x, peak.y, 9));
+  // 자리가 모자라면 뒤에 적는 이름이 빠진다. 특보가 있는 산, 구역, 나머지 산 순서로 적는다.
+  const placePeaks = (isActive: boolean) => peaks.value
+    .filter((peak) => peak.isActive === isActive)
+    .map((peak) => ({
+      label: isActive
+        ? placer.placeBeside(peak.name, peak.x, peak.y, 9)
+        : placer.placeBeside(peak.name, peak.x, peak.y, 6, MINOR_FONT_SIZE),
+      isMinor: !isActive,
+    }));
+  const names = placePeaks(true);
   if (props.selected) {
     const { regionIds, regionNames } = props.selected.warning;
     const { scale, x, y } = view.value;
@@ -107,9 +122,10 @@ const labels = computed(() => {
       box: toScreenBox(regions[id].mainBox, view.value!),
       x: regions[id].label[0] * scale + x,
       y: regions[id].label[1] * scale + y,
-    }] : []))));
+    }] : []))).map((label) => ({ label, isMinor: false })));
   }
-  return names.filter((label) => label !== null);
+  names.push(...placePeaks(false));
+  return names.flatMap(({ label, isMinor }) => (label ? [{ ...label, isMinor }] : []));
 });
 
 const description = computed(() => (props.selected
@@ -144,8 +160,16 @@ const description = computed(() => (props.selected
               :class="[area.level, { selected: area.isSelected, dimmed: area.isDimmed }]"
             />
           </template>
-          <path v-for="peak in peaks" :key="peak.name" class="peak" :d="`M${peak.x} ${peak.y - 7}l7 12h-14z`" />
-          <text v-for="label in labels" :key="label.text" :x="label.x" :y="label.y">{{ label.text }}</text>
+          <path
+            v-for="peak in peaks"
+            :key="peak.name"
+            class="peak"
+            :class="{ minor: !peak.isActive }"
+            :d="`M${peak.x} ${peak.y}${peak.isActive ? 'm0-7l7 12h-14z' : 'm0-4.5l4.5 8h-9z'}`"
+          />
+          <text v-for="label in labels" :key="label.text" :class="{ minor: label.isMinor }" :x="label.x" :y="label.y">
+            {{ label.text }}
+          </text>
         </g>
       </svg>
       <button v-if="selected" type="button" @click="$emit('showAll')">전체 보기</button>
@@ -237,6 +261,11 @@ path {
   stroke-width: 1.5;
 }
 
+.peak.minor {
+  fill: #a8a8a8;
+  stroke-width: 1;
+}
+
 text {
   fill: #fff;
   stroke: #000;
@@ -246,6 +275,13 @@ text {
   font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;
+}
+
+text.minor {
+  fill: #b8b8b8;
+  stroke-width: 3px;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 button {
