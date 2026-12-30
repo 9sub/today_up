@@ -14,6 +14,13 @@ public record CurrentWarningsResponse(
         List<WarningResponse> otherRegions
 ) {
 
-    public record MountainWarningsResponse(Long mountainId, String mountainName, List<WarningResponse> warnings) {
+    /** 위도·경도는 정상의 위치다. 화면이 지도에 산을 표시할 때 쓴다. */
+    public record MountainWarningsResponse(
+            Long mountainId,
+            String mountainName,
+            Double latitude,
+            Double longitude,
+            List<WarningResponse> warnings
+    ) {
     }
 }

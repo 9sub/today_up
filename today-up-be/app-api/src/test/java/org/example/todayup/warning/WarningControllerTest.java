@@ -60,7 +60,8 @@ class WarningControllerTest {
 
     @BeforeEach
     void setUp() {
-        MountainEntity mountain = mountains.save(MountainEntity.builder().name("설악산").altitude(1708).description("").build());
+        MountainEntity mountain = mountains.save(MountainEntity.builder().name("설악산").altitude(1708).description("")
+                .latitude(38.119169).longitude(128.465222).build());
         courseId = saveCourse(mountain, "오색 코스");
         links.saveAll(List.of(
                 new CourseWarningRegionEntity(courseId, LINKED),
@@ -105,6 +106,9 @@ class WarningControllerTest {
                 .andExpect(jsonPath("$.mountains", hasSize(1)))
                 .andExpect(jsonPath("$.mountains[0].mountainName").value("설악산"))
                 .andExpect(jsonPath("$.mountains[0].warnings[*].title", contains("강풍경보", "강풍주의보")))
+                .andExpect(jsonPath("$.mountains[0].warnings[*].regionId", contains(ALSO_LINKED, LINKED)))
+                .andExpect(jsonPath("$.mountains[0].latitude").value(38.119169))
+                .andExpect(jsonPath("$.mountains[0].longitude").value(128.465222))
                 .andExpect(jsonPath("$.otherRegions[*].title", contains("건조주의보")));
     }
 
