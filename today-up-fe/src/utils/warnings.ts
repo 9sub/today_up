@@ -1,6 +1,8 @@
 import type { Warning } from '../types/warningTypes';
 
 export interface WarningGroup extends Warning {
+  // 같은 자리끼리 짝이다.
+  regionIds: string[];
   regionNames: string[];
   // 구역마다 발효 시각이 다르면 false다. 이때는 시각 대신 "발효 중"으로 적는다.
   hasSameStart: boolean;
@@ -15,9 +17,10 @@ export function groupWarnings(warnings: Warning[]): WarningGroup[] {
     const key = [warning.title, start, warning.releaseFrom, warning.releaseUntil].join('|');
     const group = groups.get(key);
     if (!group) {
-      groups.set(key, { ...warning, regionNames: [warning.regionName], hasSameStart: true });
+      groups.set(key, { ...warning, regionIds: [warning.regionId], regionNames: [warning.regionName], hasSameStart: true });
       continue;
     }
+    group.regionIds.push(warning.regionId);
     group.regionNames.push(warning.regionName);
     group.hasSameStart &&= group.effectiveFrom === warning.effectiveFrom;
   }

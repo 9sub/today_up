@@ -1,6 +1,7 @@
 export interface Warning {
   title: string;
   level: 'PRELIMINARY' | 'ADVISORY' | 'WARNING' | 'SEVERE_WARNING';
+  regionId: string;
   regionName: string;
   inEffect: boolean;
   announcedAt: string;
@@ -10,10 +11,18 @@ export interface Warning {
   releaseUntil: string | null;
 }
 
+export interface MountainWarnings {
+  mountainId: number;
+  mountainName: string;
+  latitude: number | null;
+  longitude: number | null;
+  warnings: Warning[];
+}
+
 export interface CurrentWarnings {
   checkedAt: string | null;
   available: boolean;
-  mountains: Array<{ mountainId: number; mountainName: string; warnings: Warning[] }>;
+  mountains: MountainWarnings[];
   otherRegions: Warning[];
 }
 
@@ -22,4 +31,15 @@ export interface CourseWarnings {
   available: boolean;
   duringHike: Warning[];
   releasedBeforeStart: Warning[];
+}
+
+// [왼쪽, 위, 오른쪽, 아래]
+export type MapBox = [number, number, number, number];
+
+// today-up-be/tools/build_warning_region_map.py가 만든 파일의 모양이다.
+export interface WarningRegions {
+  validAt: string;
+  projection: { west: number; north: number; xScale: number; yScale: number };
+  provinceLines: string;
+  regions: Record<string, { path: string; box: MapBox; mainBox: MapBox; label: [number, number] }>;
 }

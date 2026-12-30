@@ -54,19 +54,24 @@ public class WarningService {
         }
 
         List<CurrentWarningEntity> warnings = currentWarningJpaRepository.findAll();
-        Map<Long, String> mountainNames = new LinkedHashMap<>();
+        Map<Long, MountainRegion> mountainInfos = new LinkedHashMap<>();
         Map<Long, Set<String>> mountainRegions = new LinkedHashMap<>();
         for (MountainRegion region : courseWarningRegionJpaRepository.findMountainRegions()) {
-            mountainNames.put(region.getMountainId(), region.getMountainName());
+            mountainInfos.put(region.getMountainId(), region);
             mountainRegions.computeIfAbsent(region.getMountainId(), id -> new HashSet<>()).add(region.getRegionId());
         }
 
         List<MountainWarningsResponse> mountains = mountainRegions.entrySet().stream()
-                .map(entry -> new MountainWarningsResponse(
-                        entry.getKey(),
-                        mountainNames.get(entry.getKey()),
-                        select(warnings, warning -> entry.getValue().contains(warning.getRegionId()), now)
-                ))
+                .map(entry -> {
+                    MountainRegion mountain = mountainInfos.get(entry.getKey());
+                    return new MountainWarningsResponse(
+                            mountain.getMountainId(),
+                            mountain.getMountainName(),
+                            mountain.getLatitude(),
+                            mountain.getLongitude(),
+                            select(warnings, warning -> entry.getValue().contains(warning.getRegionId()), now)
+                    );
+                })
                 .filter(mountain -> !mountain.warnings().isEmpty())
                 // 산 이름 순으로 온 목록이라, 같은 수준이면 이름 순이 유지된다.
                 .sorted(Comparator.comparing(mountain -> mountain.warnings().getFirst().level(), Comparator.reverseOrder()))
