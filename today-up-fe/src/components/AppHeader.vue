@@ -8,6 +8,7 @@ const route = useRoute();
 const router = useRouter();
 
 const isForecastPage = computed(() => route.path.includes('/forecast'));
+const isTogetherPage = computed(() => route.path.startsWith('/together'));
 const isBackgroundPage = computed(() =>
   ['/alert'].some((path) => route.path.includes(path)),
 );
@@ -27,7 +28,9 @@ const headerClass = computed(
       ? 'linear-gradient(to bottom, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 100%)'
       : isBackgroundPage.value
         ? 'var(--grey-0)'
-        : 'transparent'};
+        : isTogetherPage.value
+          ? 'linear-gradient(to bottom, #000 60%, transparent)'
+          : 'transparent'};
   `,
 );
 
@@ -104,6 +107,7 @@ const iconButtonClass = css`
         <RouterLink :class="linkClass" to="/">홈</RouterLink>
         <RouterLink :class="linkClass" to="/forecast">예보</RouterLink>
         <RouterLink :class="linkClass" to="/alert">특보</RouterLink>
+        <RouterLink :class="[linkClass, { 'router-link-active': isTogetherPage }]" to="/together">함께 가기</RouterLink>
         <!-- <RouterLink :class="linkClass" to="/report">제보</RouterLink> -->
       </div>
     </nav>
@@ -120,6 +124,10 @@ const iconButtonClass = css`
 @media (max-width: 768px) {
   header {
     padding: 0 1rem !important;
+  }
+
+  a {
+    white-space: nowrap;
   }
 }
 </style>

@@ -1,0 +1,45 @@
+/* 고르는 화면과 확정하는 화면이 같이 쓰는 배치 */
+.head {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 1.15rem;
+}
+
+.head > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.head > .tg-button {
+  min-height: 2.6rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+.message {
+  margin-bottom: 1rem;
+}
+
+.candidates {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 900px) {
+  .head {
+    margin-bottom: 1.75rem;
+  }
+
+  .head > .tg-button {
+    min-height: 3.25rem;
+    padding: 0 1.6rem;
+    border-radius: 0.875rem;
+    font-size: 1rem;
+  }
+
+  .candidates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
