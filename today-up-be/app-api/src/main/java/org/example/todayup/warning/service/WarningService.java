@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class WarningService {
 
-    // 5분마다 받으므로 세 번 연달아 실패하면 저장된 특보를 믿지 않는다.
+    // 5분마다 받는다. 이 시간 동안 한 번도 받지 못하면 저장된 특보를 믿지 않는다.
     private static final Duration MAX_AGE = Duration.ofMinutes(15);
 
     // 심한 것부터, 같으면 먼저 발효되는 것부터.
