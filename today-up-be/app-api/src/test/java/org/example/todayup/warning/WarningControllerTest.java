@@ -1,6 +1,7 @@
 package org.example.todayup.warning;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -107,9 +108,22 @@ class WarningControllerTest {
                 .andExpect(jsonPath("$.mountains[0].mountainName").value("설악산"))
                 .andExpect(jsonPath("$.mountains[0].warnings[*].title", contains("강풍경보", "강풍주의보")))
                 .andExpect(jsonPath("$.mountains[0].warnings[*].regionId", contains(ALSO_LINKED, LINKED)))
-                .andExpect(jsonPath("$.mountains[0].latitude").value(38.119169))
-                .andExpect(jsonPath("$.mountains[0].longitude").value(128.465222))
                 .andExpect(jsonPath("$.otherRegions[*].title", contains("건조주의보")));
+    }
+
+    @Test
+    void returnsLocationsOfMountainsWithoutWarningsToo() throws Exception {
+        mountains.save(MountainEntity.builder().name("팔공산").altitude(1193).description("")
+                .latitude(36.016389).longitude(128.695).build());
+        mountains.save(MountainEntity.builder().name("위치를 모르는 산").altitude(1).description("").build());
+        save(LINKED, "강풍", WarningLevel.ADVISORY, now.minusHours(3), null);
+
+        mockMvc.perform(get("/api/warnings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mountains[*].mountainName", contains("설악산")))
+                .andExpect(jsonPath("$.mountainLocations[*].mountainName", containsInAnyOrder("설악산", "팔공산")))
+                .andExpect(jsonPath("$.mountainLocations[?(@.mountainName == '설악산')].latitude", contains(38.119169)))
+                .andExpect(jsonPath("$.mountainLocations[?(@.mountainName == '설악산')].longitude", contains(128.465222)));
     }
 
     @Test

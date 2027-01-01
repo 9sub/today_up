@@ -13,10 +13,12 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.example.todayup.forecast.service.ForecastService;
 import org.example.todayup.forecast.service.HikingSchedule;
+import org.example.todayup.mountain.repository.MountainJpaRepository;
 import org.example.todayup.warning.entity.CurrentWarningEntity;
 import org.example.todayup.warning.entity.WarningCollectionEntity;
 import org.example.todayup.warning.presentation.response.CourseWarningsResponse;
 import org.example.todayup.warning.presentation.response.CurrentWarningsResponse;
+import org.example.todayup.warning.presentation.response.CurrentWarningsResponse.MountainLocationResponse;
 import org.example.todayup.warning.presentation.response.CurrentWarningsResponse.MountainWarningsResponse;
 import org.example.todayup.warning.presentation.response.WarningResponse;
 import org.example.todayup.warning.repository.CourseWarningRegionJpaRepository;
@@ -43,6 +45,7 @@ public class WarningService {
     private final CurrentWarningJpaRepository currentWarningJpaRepository;
     private final CourseWarningRegionJpaRepository courseWarningRegionJpaRepository;
     private final WarningCollectionJpaRepository warningCollectionJpaRepository;
+    private final MountainJpaRepository mountainJpaRepository;
     private final ForecastService forecastService;
 
     @Transactional(readOnly = true)
@@ -50,28 +53,23 @@ public class WarningService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime checkedAt = findCheckedAt();
         if (!isAvailable(checkedAt, now)) {
-            return new CurrentWarningsResponse(checkedAt, false, List.of(), List.of());
+            return new CurrentWarningsResponse(checkedAt, false, List.of(), List.of(), List.of());
         }
 
         List<CurrentWarningEntity> warnings = currentWarningJpaRepository.findAll();
-        Map<Long, MountainRegion> mountainInfos = new LinkedHashMap<>();
+        Map<Long, String> mountainNames = new LinkedHashMap<>();
         Map<Long, Set<String>> mountainRegions = new LinkedHashMap<>();
         for (MountainRegion region : courseWarningRegionJpaRepository.findMountainRegions()) {
-            mountainInfos.put(region.getMountainId(), region);
+            mountainNames.put(region.getMountainId(), region.getMountainName());
             mountainRegions.computeIfAbsent(region.getMountainId(), id -> new HashSet<>()).add(region.getRegionId());
         }
 
         List<MountainWarningsResponse> mountains = mountainRegions.entrySet().stream()
-                .map(entry -> {
-                    MountainRegion mountain = mountainInfos.get(entry.getKey());
-                    return new MountainWarningsResponse(
-                            mountain.getMountainId(),
-                            mountain.getMountainName(),
-                            mountain.getLatitude(),
-                            mountain.getLongitude(),
-                            select(warnings, warning -> entry.getValue().contains(warning.getRegionId()), now)
-                    );
-                })
+                .map(entry -> new MountainWarningsResponse(
+                        entry.getKey(),
+                        mountainNames.get(entry.getKey()),
+                        select(warnings, warning -> entry.getValue().contains(warning.getRegionId()), now)
+                ))
                 .filter(mountain -> !mountain.warnings().isEmpty())
                 // 산 이름 순으로 온 목록이라, 같은 수준이면 이름 순이 유지된다.
                 .sorted(Comparator.comparing(mountain -> mountain.warnings().getFirst().level(), Comparator.reverseOrder()))
@@ -82,7 +80,8 @@ public class WarningService {
                 checkedAt,
                 true,
                 mountains,
-                select(warnings, warning -> !linkedRegions.contains(warning.getRegionId()), now)
+                select(warnings, warning -> !linkedRegions.contains(warning.getRegionId()), now),
+                findMountainLocations()
         );
     }
 
@@ -103,6 +102,14 @@ public class WarningService {
                 select(warnings, warning -> releasedBy(warning, schedule.startAt())
                         && !warning.getEffectiveFrom().isAfter(now), now)
         );
+    }
+
+    private List<MountainLocationResponse> findMountainLocations() {
+        return mountainJpaRepository.findAll().stream()
+                .filter(mountain -> mountain.getLatitude() != null && mountain.getLongitude() != null)
+                .map(mountain -> new MountainLocationResponse(
+                        mountain.getId(), mountain.getName(), mountain.getLatitude(), mountain.getLongitude()))
+                .toList();
     }
 
     // 예비특보는 시간대가 시작되는 때부터, 해제 예고는 시간대가 끝나는 때까지로 넉넉하게 잡는다.

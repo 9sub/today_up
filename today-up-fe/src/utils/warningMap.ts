@@ -15,7 +15,9 @@ export interface MapLabel {
 const LEVELS: Warning['level'][] = ['PRELIMINARY', 'ADVISORY', 'WARNING', 'SEVERE_WARNING'];
 // 약 60km. 작은 구역 하나만 골라도 주변이 함께 보이게 이보다 더 확대하지 않는다.
 const MIN_VIEW_SIZE = 1100;
-const LABEL_HEIGHT = 16;
+// WarningMap의 글자 크기와 같아야 한다(px).
+const FONT_SIZE = 13;
+export const MINOR_FONT_SIZE = 11;
 // 구역 옆에 적은 이름은 이웃 구역을 가린다. 구역이 많으면 안에 들어가는 이름만 적는다.
 const MAX_REGIONS_WITH_SIDE_LABELS = 12;
 
@@ -68,9 +70,16 @@ export class LabelPlacer {
   }
 
   /** 점 표시 옆에 적는다. */
-  placeBeside(text: string, x: number, y: number, gap: number): MapLabel | null {
-    const half = textWidth(text) / 2;
-    return this.place(text, [[x + gap + half, y], [x - gap - half, y], [x, y - gap - 9], [x, y + gap + 9]]);
+  placeBeside(text: string, x: number, y: number, gap: number, fontSize = FONT_SIZE): MapLabel | null {
+    const half = textWidth(text, fontSize) / 2;
+    const side = gap + half;
+    const line = gap + fontSize / 2 + 2;
+    return this.place(text, [
+      [x + side, y], [x - side, y],
+      [x + side, y + 4], [x + side, y - 4], [x - side, y + 4], [x - side, y - 4],
+      [x, y - line], [x, y + line],
+      [x + half, y - line], [x - half, y - line], [x + half, y + line], [x - half, y + line],
+    ], fontSize);
   }
 
   placeRegions(regions: Array<{ name: string; box: MapBox; x: number; y: number }>): MapLabel[] {
@@ -81,7 +90,7 @@ export class LabelPlacer {
       .map(({ name, box: [left, top, right, bottom], x, y }) => {
         const width = textWidth(name);
         const spots: Array<[number, number]> = [];
-        if (right - left > width && bottom - top > LABEL_HEIGHT) {
+        if (right - left > width && bottom - top > FONT_SIZE + 3) {
           spots.push([x, y], [x, y - 13], [x, y + 13], [x, y - 20], [x, y + 20]);
         }
         if (canUseSides) {
@@ -98,10 +107,11 @@ export class LabelPlacer {
       .filter((label) => label !== null);
   }
 
-  private place(text: string, spots: Array<[number, number]>): MapLabel | null {
-    const half = textWidth(text) / 2;
+  private place(text: string, spots: Array<[number, number]>, fontSize = FONT_SIZE): MapLabel | null {
+    const half = textWidth(text, fontSize) / 2;
+    const halfHeight = fontSize / 2 + 1.5;
     for (const [x, y] of spots) {
-      const box: MapBox = [x - half, y - LABEL_HEIGHT / 2, x + half, y + LABEL_HEIGHT / 2];
+      const box: MapBox = [x - half, y - halfHeight, x + half, y + halfHeight];
       const isInside = box[0] >= 4 && box[1] >= 4 && box[2] <= this.width - 4 && box[3] <= this.height - 4;
       if (!isInside || this.taken.some((other) => overlaps(box, other))) continue;
       this.taken.push(box);
@@ -115,7 +125,7 @@ function overlaps(a: MapBox, b: MapBox) {
   return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 }
 
-// 13px 굵은 글씨의 폭. 한글은 거의 같은 폭이라 재지 않고 어림한다.
-function textWidth(text: string) {
-  return [...text].reduce((width, char) => width + (/[가-힣]/.test(char) ? 12 : 6), 2);
+// 한글은 거의 같은 폭이라 재지 않고 어림한다.
+function textWidth(text: string, fontSize = FONT_SIZE) {
+  return [...text].reduce((width, char) => width + (/[가-힣]/.test(char) ? 0.92 : 0.46) * fontSize, 2);
 }
