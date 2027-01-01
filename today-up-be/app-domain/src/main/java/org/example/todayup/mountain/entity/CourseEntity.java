@@ -78,4 +78,8 @@ public class CourseEntity {
     // 최고점 뒤 하산 길에서 다시 오르는 높이(m). 능선을 오르내리는 만큼 하산이 길어진다.
     @Column(name = "descent_climb_m")
     private Integer descentClimbMeters;
+
+    // 경로가 가장 길게 지나는 중기예보 지역. tools/build_course_midterm_regions.py가 미리 계산해 initdb에 넣는다.
+    @Column(length = 20)
+    private String midtermRegionId;
 }
