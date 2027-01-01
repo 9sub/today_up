@@ -23,6 +23,7 @@ public record CourseForecastResponse(
         LocalTime sunrise,
         LocalTime sunset,
         List<ForecastResponse> hourlyForecasts,
-        PackingRecommendationResponse aiPackingRecommendation
+        PackingRecommendationResponse aiPackingRecommendation,
+        MidtermForecastResponse midtermForecast
 ) {
 }

@@ -63,6 +63,7 @@ public class ForecastService {
     private final MountainJpaRepository mountainJpaRepository;
     private final CourseJpaRepository courseJpaRepository;
     private final CoursePointJpaRepository coursePointJpaRepository;
+    private final MidtermForecastService midtermForecastService;
     private final PackingRecommendationService packingRecommendationService;
     private final CourseForecastRedisCacheService courseForecastRedisCacheService;
 
@@ -205,7 +206,10 @@ public class ForecastService {
                 context.sunTime() == null ? null : context.sunTime().sunrise(),
                 context.sunTime() == null ? null : context.sunTime().sunset(),
                 context.hourlyForecasts(),
-                null
+                null,
+                context.hasForecast()
+                        ? null
+                        : midtermForecastService.find(context.course(), context.startAt(), context.descentAt())
         );
     }
 
@@ -341,6 +345,9 @@ public class ForecastService {
             GridEntity surfaceGrid,
             GridEntity summitGrid
     ) {
+        private boolean hasForecast() {
+            return startCard != null || arrivalCard != null || descentCard != null;
+        }
     }
 
     private PackingRecommendationRequest createPackingRecommendationRequest(
