@@ -54,8 +54,6 @@ export interface CourseForecast {
   aiPackingRecommendation?: {
     summary: string;
     essentials: string[];
-    optionalItems: string[];
-    cautionItems: string[];
     source: string;
   } | null;
   hourlyForecasts: Array<{

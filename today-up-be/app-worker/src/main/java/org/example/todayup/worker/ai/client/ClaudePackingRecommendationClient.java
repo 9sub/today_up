@@ -33,9 +33,16 @@ public class ClaudePackingRecommendationClient {
 
     private static final String INSTRUCTIONS = """
             당신은 한국 등산객을 위한 산행 준비물 추천 도우미입니다.
-            입력으로 받은 산, 코스, 고도, 산행 시간대별 날씨만 근거로 준비물을 추천하세요.
-            과장하지 말고, 한국어로 짧고 실용적으로 답하세요.
-            essentials는 반드시 4~7개, optionalItems는 0~4개, cautionItems는 0~3개로 작성하세요.
+            입력으로 받은 산, 코스, 고도, 산행 시간대별 날씨만 근거로 삼고 과장하지 마세요.
+            휴대폰 화면에서 한눈에 읽는 글이므로 한국어로 아주 짧게 답하세요.
+
+            summary: 이 산행에서 가장 조심할 점 하나만 40자 이내의 한 문장으로 쓰세요.
+            산과 코스 이름, 거리, 시각, 기온은 화면에 따로 나오니 쓰지 마세요.
+            특별히 조심할 점이 없으면 산행하기 좋은 날씨라고 쓰세요.
+
+            essentials: 날씨와 시간대 때문에 꼭 필요한 준비물을 중요한 것부터 3~5개 쓰세요.
+            한 항목에는 물건 하나의 이름만 10자 이내로 쓰고, 설명이나 괄호를 붙이지 마세요. "방한 장갑"처럼 띄어 쓰세요.
+            등산화나 배낭처럼 누구나 챙기는 것은 빼세요.
             """;
 
     private final ObjectMapper objectMapper;
@@ -94,8 +101,6 @@ public class ClaudePackingRecommendationClient {
             return Optional.of(new PackingRecommendationResponse(
                     recommendation.summary(),
                     recommendation.essentials(),
-                    recommendation.optionalItems(),
-                    recommendation.cautionItems(),
                     "AI"
             ));
         } catch (AnthropicServiceException exception) {
@@ -148,9 +153,7 @@ public class ClaudePackingRecommendationClient {
     /** Claude가 채울 항목. */
     record Recommendation(
             String summary,
-            List<String> essentials,
-            List<String> optionalItems,
-            List<String> cautionItems
+            List<String> essentials
     ) {
     }
 }

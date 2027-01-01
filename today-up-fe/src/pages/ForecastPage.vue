@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { css } from '@emotion/css';
 import useCourseForecast from '../composables/useCourseForecast';
 import useApiQuery from '../composables/useApiQuery';
+import usePackingItems from '../composables/usePackingItems';
 import { useCourseWarnings } from '../composables/useWarnings';
 import CourseWarningBanner from '../components/CourseWarningBanner.vue';
 import bgFixed from '../assets/Bg-fixed.png';
@@ -20,18 +21,7 @@ interface CourseDetail {
   imageUrl: string | null;
 }
 
-interface PackingRecommendation {
-  summary: string;
-  essentials: string[];
-  optionalItems: string[];
-  cautionItems: string[];
-  source: 'AI' | 'PENDING' | 'AI_ERROR' | string;
-}
-
 const route = useRoute();
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
-const AI_WAIT_TIMEOUT_MS = 7000;
-const AI_PROGRESS_INTERVAL_MS = 100;
 const courseId = computed(() => Number(route.query.courseId ?? 0));
 const NO_DATA = '정보 없음';
 const initialStart = createInitialStartDate();
@@ -89,85 +79,8 @@ const courseDetailQuery = useApiQuery<CourseDetail>(
     staleTime: 1000 * 60 * 10,
   },
 );
-const aiPackingRecommendation = ref<PackingRecommendation | null>(null);
-const packingRecommendationError = ref<Error | null>(null);
-const packingRecommendationProgress = ref(0);
-let packingRecommendationEventSource: EventSource | null = null;
-let packingRecommendationProgressTimer: number | null = null;
-
-function closePackingRecommendationStream() {
-  if (!packingRecommendationEventSource) return;
-  packingRecommendationEventSource.close();
-  packingRecommendationEventSource = null;
-}
-
-function clearPackingRecommendationTimers() {
-  if (packingRecommendationProgressTimer !== null) {
-    window.clearInterval(packingRecommendationProgressTimer);
-    packingRecommendationProgressTimer = null;
-  }
-}
-
-function stopPackingRecommendationWait() {
-  clearPackingRecommendationTimers();
-  closePackingRecommendationStream();
-}
-
-function createPackingRecommendationStreamUrl() {
-  const params = new URLSearchParams({
-    startDateTime: startDateTime.value,
-  });
-  return `${API_BASE_URL}/card/course/${courseId.value}/packing-recommendation/stream?${params.toString()}`;
-}
-
-function subscribePackingRecommendationStream() {
-  stopPackingRecommendationWait();
-  if (!courseId.value) return;
-
-  packingRecommendationProgress.value = 0;
-  aiPackingRecommendation.value = {
-    summary: 'AI 준비물 추천을 생성 중입니다.',
-    essentials: [],
-    optionalItems: [],
-    cautionItems: [],
-    source: 'PENDING',
-  };
-  packingRecommendationError.value = null;
-
-  const eventSource = new EventSource(createPackingRecommendationStreamUrl());
-  packingRecommendationEventSource = eventSource;
-  const startedAt = Date.now();
-
-  packingRecommendationProgressTimer = window.setInterval(() => {
-    const elapsed = Date.now() - startedAt;
-    packingRecommendationProgress.value = Math.min(100, Math.round((elapsed / AI_WAIT_TIMEOUT_MS) * 100));
-    if (packingRecommendationProgress.value >= 100 && packingRecommendationProgressTimer !== null) {
-      window.clearInterval(packingRecommendationProgressTimer);
-      packingRecommendationProgressTimer = null;
-    }
-  }, AI_PROGRESS_INTERVAL_MS);
-
-  eventSource.addEventListener('recommendation', (event) => {
-    const recommendation = JSON.parse((event as MessageEvent).data) as PackingRecommendation;
-    aiPackingRecommendation.value = recommendation;
-    if (recommendation.source === 'AI' || recommendation.source === 'AI_ERROR') {
-      packingRecommendationProgress.value = 100;
-      stopPackingRecommendationWait();
-    }
-  });
-
-  eventSource.onerror = () => {
-    if (aiPackingRecommendation.value?.source === 'AI' || aiPackingRecommendation.value?.source === 'AI_ERROR') {
-      stopPackingRecommendationWait();
-      return;
-    }
-    packingRecommendationError.value = new Error('AI 준비물 추천 스트림 연결에 실패했습니다.');
-    stopPackingRecommendationWait();
-  };
-}
-
-watch([courseId, startDateTime], subscribePackingRecommendationStream, { immediate: true });
-onBeforeUnmount(stopPackingRecommendationWait);
+const packing = usePackingItems(courseId, startDateTime, computed(() => !!courseId.value));
+const packingStatusMessage = computed(() => packing.status.value === 'error' ? '불러오지 못했습니다' : '고르는 중입니다');
 
 const data = computed(() => forecastQuery.data.value);
 const courseDetail = computed(() => courseDetailQuery.data.value);
@@ -200,35 +113,6 @@ const compareTimes = computed(() => data.value
   : '');
 const surfaceWindWidth = computed(() => surfaceCard.value ? windWidth(surfaceCard.value.windSpeed) : 12);
 const summitWindWidth = computed(() => summitCard.value ? windWidth(summitCard.value.windSpeed) : 12);
-const recommendation = computed(() => {
-  const aiRecommendation = aiPackingRecommendation.value;
-  if (aiRecommendation?.source === 'AI' && aiRecommendation.summary) return aiRecommendation.summary;
-  if (aiRecommendation?.source === 'PENDING') return 'AI가 코스별 산행 코멘트를 생성 중입니다.';
-  if (aiRecommendation?.source === 'AI_ERROR') return aiRecommendation.summary;
-  return 'AI 코스 코멘트를 불러오는 중입니다.';
-});
-const isAiPackingReady = computed(() => aiPackingRecommendation.value?.source === 'AI');
-const isAiPackingPending = computed(() => aiPackingRecommendation.value?.source === 'PENDING');
-const shouldShowPackingProgress = computed(() => isAiPackingPending.value);
-const packingStatusMessage = computed(() => {
-  if (packingRecommendationError.value) {
-    return packingRecommendationError.value.message;
-  }
-  const recommendation = aiPackingRecommendation.value;
-  if (!recommendation) return 'AI 준비물 추천을 불러오는 중입니다.';
-  if (recommendation.source === 'PENDING') return recommendation.summary;
-  if (recommendation.source === 'AI_ERROR') return recommendation.summary;
-  if (recommendation.source !== 'AI') return `AI 준비물 추천 상태를 확인할 수 없습니다. source=${recommendation.source}`;
-  return recommendation.summary;
-});
-const packingPreviewItems = computed(() => {
-  const recommendation = aiPackingRecommendation.value;
-  if (!recommendation || recommendation.source !== 'AI') return [];
-  return [
-    ...recommendation.essentials.slice(0, 5),
-    ...recommendation.optionalItems.slice(0, 2),
-  ];
-});
 const formattedStart = computed(() => formatDateTime(data.value?.startDateTime ?? startDateTime.value));
 const sunrise = computed(() => formatSunTime(data.value?.sunrise));
 const sunset = computed(() => formatSunTime(data.value?.sunset));
@@ -384,27 +268,13 @@ const packingChipClass = css`
   border: 1px solid var(--grey-opacity-white-80);
   background: var(--grey-opacity-40);
   color: var(--grey-100);
-  font-size: 0.74rem;
+  font-size: 0.82rem;
   line-height: 1;
 `;
 
-const packingProgressClass = css`
-  flex: 1 1 9rem;
-  max-width: 13rem;
-  min-width: 7rem;
-  height: 0.42rem;
-  border-radius: 999px;
-  background: var(--grey-opacity-50);
-  overflow: hidden;
-  border: 1px solid var(--grey-opacity-white-80);
-`;
-
-const packingProgressFillClass = css`
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--primary-normal);
-  transition: width 0.1s linear;
+const packingStatusClass = css`
+  color: var(--grey-80);
+  font-size: 0.82rem;
 `;
 
 const controlsClass = css`
@@ -1056,18 +926,13 @@ const precipitationRowClass = css`
         <div>
           <p :class="eyebrowClass">{{ mountainName }} · {{ formattedStart }}</p>
           <h1 :class="titleClass">{{ courseName }}</h1>
-          <p :class="heroCopyClass">{{ recommendation }}</p>
-          <div :class="packingBarClass" :title="packingStatusMessage">
+          <p v-if="packing.summary.value" :class="heroCopyClass">{{ packing.summary.value }}</p>
+          <div :class="packingBarClass">
             <span :class="packingLabelClass">준비물 추천</span>
-            <template v-if="isAiPackingReady">
-              <span v-for="item in packingPreviewItems" :key="item" :class="packingChipClass">{{ item }}</span>
+            <template v-if="packing.status.value === 'ready'">
+              <span v-for="item in packing.items.value" :key="item" :class="packingChipClass">{{ item }}</span>
             </template>
-            <template v-else>
-              <span :class="packingChipClass">{{ packingStatusMessage }}</span>
-            </template>
-            <span v-if="shouldShowPackingProgress" :class="packingProgressClass">
-              <span :class="packingProgressFillClass" :style="{ width: `${packingRecommendationProgress}%` }" />
-            </span>
+            <span v-else :class="packingStatusClass" role="status">{{ packingStatusMessage }}</span>
           </div>
         </div>
         <div :class="controlsClass">

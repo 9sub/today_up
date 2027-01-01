@@ -312,8 +312,6 @@ public class PackingRecommendationStreamConsumer {
         return new PackingRecommendationResponse(
                 message,
                 List.of(),
-                List.of(),
-                List.of(),
                 "AI_ERROR"
         );
     }
