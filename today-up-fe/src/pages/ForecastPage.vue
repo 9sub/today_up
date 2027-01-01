@@ -109,7 +109,7 @@ const temperatureGap = computed(() => {
   return summitTemperatureGapLabel(surfaceCard.value.temperature, summitCard.value.temperature);
 });
 const compareTimes = computed(() => data.value
-  ? ` · 산 아래 ${formatHour(data.value.startDateTime)}, 정상 ${formatHour(data.value.arrivalDateTime)}`
+  ? `산 아래 ${formatHour(data.value.startDateTime)}, 정상 ${formatHour(data.value.arrivalDateTime)} 기준`
   : '');
 const surfaceWindWidth = computed(() => surfaceCard.value ? windWidth(surfaceCard.value.windSpeed) : 12);
 const summitWindWidth = computed(() => summitCard.value ? windWidth(summitCard.value.windSpeed) : 12);
@@ -132,7 +132,7 @@ function formatSunTime(value?: string | null) {
 function formatDateTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${date.getMonth() + 1}.${date.getDate()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function formatHour(value: string) {
@@ -924,7 +924,7 @@ const precipitationRowClass = css`
       <CourseWarningBanner :warnings="warningsQuery.data.value" :is-error="warningsQuery.isError.value" />
       <header :class="topClass">
         <div>
-          <p :class="eyebrowClass">{{ mountainName }} · {{ formattedStart }}</p>
+          <p :class="eyebrowClass">{{ mountainName }} {{ formattedStart }}</p>
           <h1 :class="titleClass">{{ courseName }}</h1>
           <p v-if="packing.summary.value" :class="heroCopyClass">{{ packing.summary.value }}</p>
           <div :class="packingBarClass">
@@ -1004,8 +1004,8 @@ const precipitationRowClass = css`
           <section :class="comparePanelClass">
             <div :class="panelTitleClass">
               <div>
-                <h2>{{ mountainName === 'TODAY UP' ? '산' : mountainName }} 정상 · 산 아래 비교</h2>
-                <p>{{ courseName === '산행 예보' ? '선택 코스' : courseName }} 기준{{ compareTimes }}</p>
+                <h2>{{ mountainName === 'TODAY UP' ? '산' : mountainName }} 정상과 산 아래 비교</h2>
+                <p v-if="compareTimes">{{ compareTimes }}</p>
               </div>
             </div>
 
@@ -1060,7 +1060,7 @@ const precipitationRowClass = css`
                   <div :class="markerClass">{{ item.marker }}</div>
                   <div :class="cardTitleClass">
                     <h3>{{ item.title }}</h3>
-                    <p>{{ item.card ? `${formatHour(item.dateTime ?? item.card.dateTime)} · ${item.card.skyDescription}` : data ? `예보 ${NO_DATA}` : '예보 로딩 중' }}</p>
+                    <p>{{ item.card ? `${formatHour(item.dateTime ?? item.card.dateTime)} ${item.card.skyDescription}` : data ? `예보 ${NO_DATA}` : '예보 로딩 중' }}</p>
                   </div>
                 </div>
                 <div :class="tempWrapClass">

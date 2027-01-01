@@ -48,9 +48,9 @@ function cancel() {
     <div class="tg-photo">
       <img v-if="candidate.mountainImageUrl" :src="candidate.mountainImageUrl" alt="" />
       <div class="text">
-        <p class="tg-eyebrow">{{ candidate.past ? '지난 산행' : '확정' }} · {{ plan.title }}</p>
+        <p class="tg-eyebrow">{{ candidate.past ? '지난 산행' : '확정' }}<span class="plan-title">{{ plan.title }}</span></p>
         <h1 class="tg-title">{{ longDayLabel(candidate.startAt) }}<br />{{ candidate.mountainName }}</h1>
-        <p class="detail">{{ timeLabel(candidate.startAt) }} 출발 · {{ candidate.courseName }}</p>
+        <p class="detail">{{ timeLabel(candidate.startAt) }} 출발, {{ candidate.courseName }}</p>
         <div v-if="people.length" class="people">
           <AvatarStack :people="people" :my-id="plan.myParticipantId" />
           <span>{{ people.map(({ name }) => name).join(', ') }}</span>
@@ -107,6 +107,11 @@ function cancel() {
 .tg-photo .tg-title {
   margin-bottom: 0.4rem;
   font-size: 1.875rem;
+}
+
+.plan-title {
+  margin-left: 0.5rem;
+  color: var(--grey-100);
 }
 
 .people {

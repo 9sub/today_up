@@ -34,7 +34,7 @@ function selectLink() {
         <div v-if="plan" class="text">
           <p class="date">{{ plan.hostName }} 님의 초대</p>
           <h2>{{ plan.title }}</h2>
-          <p class="detail">{{ mountainNames(plan) }} · 후보 {{ plan.candidates.length }}개</p>
+          <p class="detail">후보 {{ plan.candidates.length }}개 ({{ mountainNames(plan) }})</p>
         </div>
       </div>
       <div class="tg-row link">

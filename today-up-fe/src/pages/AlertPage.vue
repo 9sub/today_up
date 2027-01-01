@@ -86,7 +86,7 @@ function toggle(key: string) {
     <div class="title">
       <h1>기상 특보</h1>
       <p class="caption">
-        기상청 발표<template v-if="data?.checkedAt"> · {{ checkedAtLabel(data.checkedAt) }}</template>
+        기상청 발표<template v-if="data?.checkedAt">, {{ checkedAtLabel(data.checkedAt) }}</template>
       </p>
     </div>
     <div v-if="!unavailable && types.length > 1" class="types" role="group" aria-label="특보 종류">
@@ -135,13 +135,13 @@ function toggle(key: string) {
           </span>
           <strong v-if="mountain">{{ mountain.mountainName }}</strong>
           <span v-if="warning.areas.length <= MAX_AREAS_WITHOUT_SUMMARY" class="area">
-            {{ warning.areas.map((area) => area.name).join(' · ') }}
+            {{ warning.areas.map((area) => area.name).join(', ') }}
           </span>
           <template v-else-if="key === selected?.key">
             <span class="provinces">
               <template v-for="{ province, names } in groupByProvince(warning.areas)" :key="province">
                 <b>{{ province }}</b>
-                <span>{{ names.join(' · ') }}</span>
+                <span>{{ names.join(', ') }}</span>
               </template>
             </span>
             <span class="more">접기 ▴</span>
@@ -296,9 +296,9 @@ small {
   justify-content: flex-end;
 }
 
-.time span + span::before {
-  margin: 0 0.3rem;
-  content: '·';
+.time span:not(:last-child)::after {
+  margin-right: 0.3rem;
+  content: ',';
 }
 
 .time,

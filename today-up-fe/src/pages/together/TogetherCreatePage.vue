@@ -61,7 +61,7 @@ function submit() {
               <img v-if="candidate.mountainImageUrl" :src="candidate.mountainImageUrl" alt="" />
               <span>
                 <b>{{ candidate.mountainName }}</b>
-                {{ dayLabel(candidate.startAt) }} {{ timeLabel(candidate.startAt) }} · {{ candidate.courseName }}
+                {{ dayLabel(candidate.startAt) }} {{ timeLabel(candidate.startAt) }}, {{ candidate.courseName }}
               </span>
               <button
                 type="button"
