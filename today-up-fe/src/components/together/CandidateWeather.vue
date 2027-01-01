@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import useCourseForecast from '../../composables/useCourseForecast';
 import type { HikingCandidate } from '../../types/hikingTypes';
-import { dayLabel, midtermSummary, noForecastLabel, timeLabel, weatherSummary } from '../../utils/hiking';
+import { dayLabel, midtermRegionLabel, midtermSummary, noForecastLabel, timeLabel, weatherSummary } from '../../utils/hiking';
 import BaseSheet from './BaseSheet.vue';
 import CourseWeather from './CourseWeather.vue';
 import WeatherIcon from './WeatherIcon.vue';
@@ -42,7 +42,7 @@ const emptyMessage = computed(() => {
         <WeatherIcon :name="midtermLine.iconName" />
         <span>{{ midtermLine.label }}</span>
       </p>
-      <span class="region">{{ midterm.regionName }} 지역 예보</span>
+      <span class="region">{{ midtermRegionLabel(midterm) }}</span>
     </template>
     <p v-else class="empty">{{ emptyMessage }}</p>
   </div>
@@ -51,7 +51,7 @@ const emptyMessage = computed(() => {
     :title="`${candidate.mountainName} 날씨`"
     @close="isDetailOpen = false"
   >
-    <p class="tg-sub">{{ dayLabel(candidate.startAt) }} {{ timeLabel(candidate.startAt) }} 출발 · {{ candidate.courseName }}</p>
+    <p class="tg-sub">{{ dayLabel(candidate.startAt) }} {{ timeLabel(candidate.startAt) }} 출발, {{ candidate.courseName }}</p>
     <CourseWeather class="detail" :forecast="forecastQuery.data.value" />
   </BaseSheet>
 </template>

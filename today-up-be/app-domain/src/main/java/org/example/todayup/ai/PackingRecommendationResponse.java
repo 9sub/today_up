@@ -6,8 +6,6 @@ import java.util.List;
 public record PackingRecommendationResponse(
         String summary,
         List<String> essentials,
-        List<String> optionalItems,
-        List<String> cautionItems,
         String source
 ) {
 
@@ -17,8 +15,6 @@ public record PackingRecommendationResponse(
     public static PackingRecommendationResponse pending() {
         return new PackingRecommendationResponse(
                 "AI 준비물 추천을 생성 중입니다.",
-                List.of(),
-                List.of(),
                 List.of(),
                 "PENDING"
         );

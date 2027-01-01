@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CourseForecast } from '../../composables/useCourseForecast';
-import { hasForecast, midtermSummary, noForecastLabel, skyLabels, timeLabel } from '../../utils/hiking';
+import { hasForecast, midtermRegionLabel, midtermSummary, noForecastLabel, skyLabels, timeLabel } from '../../utils/hiking';
 import WeatherIcon from './WeatherIcon.vue';
 
 const props = defineProps<{ forecast: CourseForecast }>();
@@ -16,7 +16,7 @@ const stops = computed(() => {
     name,
     time: timeLabel(time),
     temperature: card ? `${card.temperature}°` : '-',
-    detail: card ? `${weatherLabel(card)} · ${card.windSpeed}m/s` : '정보 없음',
+    detail: card ? `${weatherLabel(card)}, ${card.windSpeed}m/s` : '정보 없음',
   }));
 });
 
@@ -54,7 +54,7 @@ function weatherLabel(card: { precipitationType: string; precipitationTypeDescri
       <strong v-if="midtermLine"><WeatherIcon :name="midtermLine.iconName" />{{ midtermLine.label }}</strong>
       <strong v-else>{{ noForecastLabel(forecast.startDateTime) }}</strong>
       <p>
-        <template v-if="midterm">{{ midterm.regionName }} 지역 예보<br /></template>
+        <template v-if="midterm">{{ midtermRegionLabel(midterm) }}<br /></template>
         정상 기온과 준비물은 산행 3일 전쯤부터 보여요.
       </p>
     </div>

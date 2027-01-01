@@ -222,8 +222,6 @@ public class PackingRecommendationService {
         return new PackingRecommendationResponse(
                 message,
                 List.of(),
-                List.of(),
-                List.of(),
                 "AI_ERROR"
         );
     }

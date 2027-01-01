@@ -43,9 +43,9 @@ class PackingRecommendationStreamConsumerTest {
     private static final String GROUP = "test-workers";
     private static final Duration LONG_IDLE = Duration.ofMinutes(2);
     private static final PackingRecommendationResponse AI_ANSWER = new PackingRecommendationResponse(
-            "추천", List.of("아이젠"), List.of(), List.of(), "AI");
+            "추천", List.of("아이젠"), "AI");
     private static final String AI_ANSWER_JSON =
-            "{\"summary\":\"추천\",\"essentials\":[\"아이젠\"],\"optionalItems\":[],\"cautionItems\":[],\"source\":\"AI\"}";
+            "{\"summary\":\"추천\",\"essentials\":[\"아이젠\"],\"source\":\"AI\"}";
 
     @Container
     private static final GenericContainer<?> REDIS =

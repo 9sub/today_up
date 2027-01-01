@@ -25,8 +25,8 @@ function toCard(plan: HikingPlan) {
     eyebrow: confirmed
       ? `${dayLabel(confirmed.startAt)} ${timeLabel(confirmed.startAt)}`
       : plan.host ? '' : `${plan.hostName} 님의 초대`,
-    detail: confirmed ? `${confirmed.mountainName} ${confirmed.courseName}` : `${mountainNames(plan)} · 후보 ${plan.candidates.length}개`,
-    pastDetail: shown ? `${dayLabel(shown.startAt)} · ${shown.mountainName}` : '',
+    detail: confirmed ? `${confirmed.mountainName} ${confirmed.courseName}` : `후보 ${plan.candidates.length}개 (${mountainNames(plan)})`,
+    pastDetail: shown ? `${dayLabel(shown.startAt)} ${shown.mountainName}` : '',
     voters,
     voterLabel: confirmed
       ? `${confirmed.participantIds.length}명이 함께 가요`

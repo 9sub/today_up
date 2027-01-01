@@ -42,7 +42,7 @@ const chipClass = css`
     <img :class="imageClass" :src="props.card.imageUrl" :alt="props.card.content" />
     <div :class="bodyClass">
       <strong>{{ props.card.nickname }}</strong>
-      <span> · {{ formatTimeDifference(props.card.createdAt) }}</span>
+      <span> {{ formatTimeDifference(props.card.createdAt) }}</span>
       <p>{{ props.card.content }}</p>
       <div>
         <span

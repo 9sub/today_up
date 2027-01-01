@@ -177,7 +177,7 @@ const description = computed(() => (props.selected
       <button v-if="selected" type="button" @click="$emit('showAll')">전체 보기</button>
     </div>
     <figcaption>
-      <p v-if="missingNames.length" class="missing">지도에 표시하지 못한 지역: {{ missingNames.join(' · ') }}</p>
+      <p v-if="missingNames.length" class="missing">지도에 표시하지 못한 지역: {{ missingNames.join(', ') }}</p>
       경계 자료: 통계청 SGIS,
       <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener">vuski/admdongkor</a>
       (<a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>)를 가공

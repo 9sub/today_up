@@ -34,7 +34,7 @@ class PackingRecommendationServiceTest {
 
     private static final String STREAM = "test-trigger";
     private static final String AI_ANSWER = """
-            {"summary":"추천","essentials":["아이젠"],"optionalItems":[],"cautionItems":[],"source":"AI"}
+            {"summary":"추천","essentials":["아이젠"],"source":"AI"}
             """;
 
     @Container
@@ -124,6 +124,17 @@ class PackingRecommendationServiceTest {
 
         assertThat(response.source()).isEqualTo("AI_ERROR");
         assertThat(redis.hasKey(cacheKeyOf(1))).isFalse();
+    }
+
+    @Test
+    void requestsAgainWhenTheSavedAnswerHasFieldsNoLongerUsed() {
+        // 배포하기 전에 저장된 긴 답은 쓰지 않고 새로 만든다.
+        redis.opsForValue().set(cacheKeyOf(1), """
+                {"summary":"긴 추천","essentials":["아이젠"],"optionalItems":[],"cautionItems":[],"source":"AI"}
+                """);
+
+        assertThat(service.recommend(requestOf(1)).source()).isEqualTo("PENDING");
+        assertThat(requestedCount()).isEqualTo(1);
     }
 
     @Test

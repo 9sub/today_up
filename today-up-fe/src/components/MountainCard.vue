@@ -20,7 +20,7 @@ const forecastLabel = computed(() => {
   const metric = props.weatherMetric;
   if (!metric) return `날씨 ${NO_DATA}`;
   const date = new Date(metric.dateTime);
-  return `${skyLabels[metric.sky] ?? metric.sky} · ${date.getMonth() + 1}월 ${date.getDate()}일 ${date.getHours()}시 예보`;
+  return `${skyLabels[metric.sky] ?? metric.sky}, ${date.getMonth() + 1}월 ${date.getDate()}일 ${date.getHours()}시 예보`;
 });
 
 const warningGroups = computed(() => groupWarnings(props.warnings ?? []));
@@ -35,8 +35,8 @@ const warningBox = computed(() => {
   const [area, ...others] = first.areas;
   const areas = others.length ? `${area.name} 외 ${others.length}곳` : area.name;
   return {
-    title: [first.title, ...otherWarningTitles.value].join(' · '),
-    text: `${areas} · ${releaseLabel(first) || effectiveLabel(first)}`,
+    title: [first.title, ...otherWarningTitles.value].join(', '),
+    text: `${areas}, ${releaseLabel(first) || effectiveLabel(first)}`,
   };
 });
 
@@ -189,7 +189,7 @@ const alertClass = computed(() => css`
           <h3>{{ props.mountainName }}</h3>
           <p>{{ props.mountainDescription }}</p>
           <p>
-            {{ props.weatherMetric ? `기온 ${props.weatherMetric.temperature}° · 바람 ${props.weatherMetric.windSpeed}m/s` : `날씨 ${NO_DATA}` }}
+            {{ props.weatherMetric ? `기온 ${props.weatherMetric.temperature}°, 바람 ${props.weatherMetric.windSpeed}m/s` : `날씨 ${NO_DATA}` }}
           </p>
         </div>
       </div>

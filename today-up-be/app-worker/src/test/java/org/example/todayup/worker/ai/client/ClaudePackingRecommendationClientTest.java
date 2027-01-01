@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 class ClaudePackingRecommendationClientTest {
 
     private static final String RECOMMENDATION_JSON = """
-            {"summary":"가볍게 준비하세요.","essentials":["물"],"optionalItems":[],"cautionItems":["미끄럼 주의"]}
+            {"summary":"가볍게 준비하세요.","essentials":["물"]}
             """;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -51,7 +51,7 @@ class ClaudePackingRecommendationClientTest {
         Optional<PackingRecommendationResponse> response = createClient("test-key", 0).generate(createRequest());
 
         assertThat(response).contains(new PackingRecommendationResponse(
-                "가볍게 준비하세요.", List.of("물"), List.of(), List.of("미끄럼 주의"), "AI"));
+                "가볍게 준비하세요.", List.of("물"), "AI"));
     }
 
     @Test
@@ -68,7 +68,7 @@ class ClaudePackingRecommendationClientTest {
         assertThat(body.path("output_config").path("effort").asText()).isEqualTo("low");
         JsonNode schema = body.path("output_config").path("format").path("schema");
         assertThat(schema.path("required")).extracting(JsonNode::asText)
-                .containsExactlyInAnyOrder("summary", "essentials", "optionalItems", "cautionItems");
+                .containsExactlyInAnyOrder("summary", "essentials");
         assertThat(body.path("messages").toString()).contains("북한산", "2026-06-25T09:00:00");
     }
 

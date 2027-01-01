@@ -95,11 +95,16 @@ export function hasForecast(forecast: CourseForecast) {
   return !!(forecast.startCard || forecast.arrivalCard || forecast.descentCard);
 }
 
-/** 시도 단위 예보 한 줄. 예: 맑음 · 강수확률 10% */
+/** 기상청 지역 이름은 "대전·세종·충남"처럼 온다. 예: 대전, 세종, 충남 지역 예보 */
+export function midtermRegionLabel({ regionName }: MidtermForecast) {
+  return `${regionName.replaceAll('·', ', ')} 지역 예보`;
+}
+
+/** 시도 단위 예보 한 줄. 예: 맑음, 강수확률 10% */
 export function midtermSummary({ weather, sky, precipitationType, precipitationProbability }: MidtermForecast) {
   return {
     iconName: convertToIconName({ precipitationType, sky }),
-    label: precipitationProbability === null ? weather : `${weather} · 강수확률 ${precipitationProbability}%`,
+    label: precipitationProbability === null ? weather : `${weather}, 강수확률 ${precipitationProbability}%`,
   };
 }
 
