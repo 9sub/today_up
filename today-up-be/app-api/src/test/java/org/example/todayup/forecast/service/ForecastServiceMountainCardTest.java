@@ -14,10 +14,13 @@ import org.example.todayup.forecast.domain.Sky;
 import org.example.todayup.forecast.domain.WindDirection;
 import org.example.todayup.forecast.entity.DailyTemperatureEntity;
 import org.example.todayup.forecast.entity.ForecastEntity;
+import org.example.todayup.forecast.entity.MidtermForecastEntity;
 import org.example.todayup.forecast.presentation.response.CourseForecastResponse;
+import org.example.todayup.forecast.presentation.response.MidtermForecastResponse;
 import org.example.todayup.forecast.presentation.response.MountainCardResponse;
 import org.example.todayup.forecast.repository.DailyTemperatureJpaRepository;
 import org.example.todayup.forecast.repository.ForecastJpaRepository;
+import org.example.todayup.forecast.repository.MidtermForecastJpaRepository;
 import org.example.todayup.grid.entity.GridEntity;
 import org.example.todayup.grid.repository.GridJpaRepository;
 import org.example.todayup.image.entity.ImageEntity;
@@ -69,6 +72,9 @@ class ForecastServiceMountainCardTest {
 
     @Autowired
     private CoursePointJpaRepository coursePointJpaRepository;
+
+    @Autowired
+    private MidtermForecastJpaRepository midtermForecastJpaRepository;
 
     @Test
     void mountainCardUsesNearestForecastAtOrAfterNow() {
@@ -234,6 +240,45 @@ class ForecastServiceMountainCardTest {
     }
 
     @Test
+    void courseForecastShowsWorseMidtermForecastOfLatestIssueWhenShortForecastIsMissing() {
+        saveMountainWithCourse();
+        LocalDateTime startAt = LocalDate.now().plusDays(6).atTime(11, 30);
+        saveMidtermForecast(startAt, "202612301800", "PM", "흐리고 눈", 90);
+        saveMidtermForecast(startAt, "202612311800", "AM", "맑음", 10);
+        saveMidtermForecast(startAt, "202612311800", "PM", "구름많고 비/눈", 60);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), startAt);
+
+        assertThat(response.startCard()).isNull();
+        assertThat(response.midtermForecast())
+                .isEqualTo(new MidtermForecastResponse("충북", "구름 많고 비/눈", "CLOUDY", "SLEET", 60));
+    }
+
+    @Test
+    void courseForecastIgnoresMidtermForecastOutsideHikingHours() {
+        saveMountainWithCourse();
+        LocalDateTime startAt = LocalDate.now().plusDays(6).atTime(13, 0);
+        saveMidtermForecast(startAt, "202612311800", "AM", "흐리고 눈", 90);
+        saveMidtermForecast(startAt, "202612311800", "PM", "맑음", 10);
+
+        assertThat(forecastService.getCourseForecast(findTestCourseId(), startAt).midtermForecast().weather())
+                .isEqualTo("맑음");
+    }
+
+    @Test
+    void courseForecastPrefersShortForecastToMidtermForecast() {
+        GridEntity grid = saveMountainWithCourse();
+        LocalDateTime startAt = LocalDate.now().plusDays(4).atTime(9, 0);
+        saveForecast(grid, startAt, 5.0);
+        saveMidtermForecast(startAt, "202612311800", "AM", "흐리고 눈", 90);
+
+        CourseForecastResponse response = forecastService.getCourseForecast(findTestCourseId(), startAt);
+
+        assertThat(response.startCard()).isNotNull();
+        assertThat(response.midtermForecast()).isNull();
+    }
+
+    @Test
     void courseThatDescendsAlongRouteGoesDownTheRestOfTheRouteFromTheHighestPoint() {
         // 출발 → 최고점 2km → 경로 끝 3km. 최고점 뒤 길에서 300m를 다시 오른다.
         GridEntity startGrid = gridJpaRepository.save(GridEntity.of(60, 127));
@@ -391,8 +436,22 @@ class ForecastServiceMountainCardTest {
                 .mountainEntity(mountain)
                 .imageEntity(imageJpaRepository.save(ImageEntity.create("https://example.com/course.png")))
                 .highestGridEntity(highestGrid)
+                .midtermRegionId("11C10000")
                 .build());
         return grid;
+    }
+
+    private void saveMidtermForecast(LocalDateTime startAt, String issuedAt, String period, String text, int probability) {
+        midtermForecastJpaRepository.save(MidtermForecastEntity.builder()
+                .landRegionId("11C10000")
+                .temperatureRegionId("11C10301")
+                .regionName("충북")
+                .issuedAt(issuedAt)
+                .forecastDate(startAt.toLocalDate())
+                .period(period)
+                .forecastText(text)
+                .precipitationProbability(probability)
+                .build());
     }
 
     private void saveForecast(GridEntity grid, LocalDateTime dateTime, double temperature) {

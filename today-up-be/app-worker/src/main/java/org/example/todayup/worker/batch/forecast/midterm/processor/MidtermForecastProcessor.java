@@ -51,45 +51,33 @@ public class MidtermForecastProcessor implements ItemProcessor<MidtermForecastTa
             return MidtermForecastBatchItem.empty(target);
         }
 
-        String tmFc = resolveTmFc(LocalDateTime.now());
-        MidtermForecastApiRequest landRequest = new MidtermForecastApiRequest(
-                apiKey,
-                1,
-                10,
-                "JSON",
-                target.landRegId(),
-                tmFc
-        );
-        MidtermForecastApiRequest temperatureRequest = new MidtermForecastApiRequest(
-                apiKey,
-                1,
-                10,
-                "JSON",
-                target.temperatureRegId(),
-                tmFc
-        );
-
+        LocalDateTime issuedAt = latestIssuedAt(LocalDateTime.now());
         List<MidtermLandForecastItem> landItems;
         List<MidtermTemperatureForecastItem> temperatureItems;
         try {
-            landItems = landForecastApiCaller.call(landRequest);
-            temperatureItems = temperatureForecastApiCaller.call(temperatureRequest);
+            landItems = landForecastApiCaller.call(request(apiKey, target.landRegId(), issuedAt));
+            if (landItems.isEmpty()) {
+                // 06시 발표는 자료 없음으로 오기도 한다. 그때는 바로 앞 18시 발표를 쓴다.
+                issuedAt = issuedAt.toLocalDate().minusDays(1).atTime(18, 0);
+                landItems = landForecastApiCaller.call(request(apiKey, target.landRegId(), issuedAt));
+            }
+            if (landItems.isEmpty()) {
+                log.warn("KMA midterm land forecast returned no item. landRegId={}, issuedAt={}", target.landRegId(), issuedAt);
+                return MidtermForecastBatchItem.empty(target);
+            }
+            temperatureItems = temperatureForecastApiCaller.call(request(apiKey, target.temperatureRegId(), issuedAt));
         } catch (RestClientException | IllegalArgumentException exception) {
             log.warn(
-                    "Skip KMA midterm forecast because request failed. landRegId={}, temperatureRegId={}, tmFc={}, reason={}",
+                    "Skip KMA midterm forecast because request failed. landRegId={}, temperatureRegId={}, issuedAt={}, reason={}",
                     target.landRegId(),
                     target.temperatureRegId(),
-                    tmFc,
+                    issuedAt,
                     exception.getMessage()
             );
             return MidtermForecastBatchItem.empty(target);
         }
 
-        if (landItems.isEmpty()) {
-            log.warn("KMA midterm land forecast returned no item. landRegId={}, tmFc={}", target.landRegId(), tmFc);
-            return MidtermForecastBatchItem.empty(target);
-        }
-
+        String tmFc = issuedAt.format(TM_FC_FORMATTER);
         MidtermLandForecastItem land = landItems.getFirst();
         MidtermTemperatureForecastItem temperature = temperatureItems.isEmpty() ? null : temperatureItems.getFirst();
         List<MidtermForecastRow> rows = mapRows(target, tmFc, land, temperature);
@@ -104,18 +92,19 @@ public class MidtermForecastProcessor implements ItemProcessor<MidtermForecastTa
         return new MidtermForecastBatchItem(target, rows);
     }
 
-    private String resolveTmFc(LocalDateTime now) {
+    private MidtermForecastApiRequest request(String apiKey, String regionId, LocalDateTime issuedAt) {
+        return new MidtermForecastApiRequest(apiKey, 1, 10, "JSON", regionId, issuedAt.format(TM_FC_FORMATTER));
+    }
+
+    static LocalDateTime latestIssuedAt(LocalDateTime now) {
         LocalDateTime available = now.minusHours(1);
         LocalDate date = available.toLocalDate();
         LocalTime time = available.toLocalTime();
 
         if (time.isBefore(LocalTime.of(6, 0))) {
-            return date.minusDays(1).atTime(18, 0).format(TM_FC_FORMATTER);
+            return date.minusDays(1).atTime(18, 0);
         }
-        if (time.isBefore(LocalTime.of(18, 0))) {
-            return date.atTime(6, 0).format(TM_FC_FORMATTER);
-        }
-        return date.atTime(18, 0).format(TM_FC_FORMATTER);
+        return date.atTime(time.isBefore(LocalTime.of(18, 0)) ? 6 : 18, 0);
     }
 
     private List<MidtermForecastRow> mapRows(

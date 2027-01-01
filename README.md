@@ -423,7 +423,7 @@ http://localhost:18081/swagger-ui
 
 ## 데이터
 
-- `today-up-be/initdb`에는 산, 코스, 이미지, 격자 좌표, 코스별 특보구역 초기 적재 SQL이 있습니다.
+- `today-up-be/initdb`에는 산, 코스, 이미지, 격자 좌표, 코스별 특보구역과 중기예보 지역 초기 적재 SQL이 있습니다.
 - `today-up-be/storage/mountain`에는 산 이미지가 있습니다.
 - `today-up-be/storage/course`에는 코스 SVG 이미지가 있습니다.
 - Docker Compose 실행 시 `today-up-be/storage`가 API 컨테이너의 `/app/storage`로 마운트됩니다.
