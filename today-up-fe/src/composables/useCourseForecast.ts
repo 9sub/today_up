@@ -26,6 +26,14 @@ export interface ForecastCardData {
   title?: string;
 }
 
+export interface MidtermForecast {
+  regionName: string;
+  weather: string;
+  sky: string;
+  precipitationType: string;
+  precipitationProbability: number | null;
+}
+
 export interface CourseForecast {
   startCard: ForecastCardData | null;
   arrivalCard: ForecastCardData | null;
@@ -60,6 +68,8 @@ export interface CourseForecast {
     humidity: number;
     windSpeed: number;
   }>;
+  // 산 단위 예보가 아직 없는 날짜에만 온다.
+  midtermForecast?: MidtermForecast | null;
 }
 
 export default function useCourseForecast(

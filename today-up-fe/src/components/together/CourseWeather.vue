@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CourseForecast } from '../../composables/useCourseForecast';
-import { hasForecast, skyLabels, timeLabel } from '../../utils/hiking';
+import { hasForecast, midtermSummary, noForecastLabel, skyLabels, timeLabel } from '../../utils/hiking';
+import WeatherIcon from './WeatherIcon.vue';
 
 const props = defineProps<{ forecast: CourseForecast }>();
 
@@ -18,6 +19,9 @@ const stops = computed(() => {
     detail: card ? `${weatherLabel(card)} · ${card.windSpeed}m/s` : '정보 없음',
   }));
 });
+
+const midterm = computed(() => props.forecast.midtermForecast ?? null);
+const midtermLine = computed(() => (midterm.value ? midtermSummary(midterm.value) : null));
 
 function weatherLabel(card: { precipitationType: string; precipitationTypeDescription?: string; sky: string }) {
   if (card.precipitationType !== 'NONE' && card.precipitationTypeDescription) return card.precipitationTypeDescription;
@@ -47,8 +51,12 @@ function weatherLabel(card: { precipitationType: string; precipitationTypeDescri
       </div>
     </dl>
     <div v-else class="empty">
-      <strong>아직 예보가 없어요</strong>
-      <p>산행 3일 전쯤부터 날씨와 준비물이 보여요.</p>
+      <strong v-if="midtermLine"><WeatherIcon :name="midtermLine.iconName" />{{ midtermLine.label }}</strong>
+      <strong v-else>{{ noForecastLabel(forecast.startDateTime) }}</strong>
+      <p>
+        <template v-if="midterm">{{ midterm.regionName }} 지역 예보<br /></template>
+        정상 기온과 준비물은 산행 3일 전쯤부터 보여요.
+      </p>
     </div>
   </section>
 </template>
@@ -66,7 +74,7 @@ section {
   text-align: center;
 }
 
-svg {
+section > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -107,6 +115,10 @@ dd.temperature {
 }
 
 .empty strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   font-size: 1.05rem;
   font-weight: 700;
 }

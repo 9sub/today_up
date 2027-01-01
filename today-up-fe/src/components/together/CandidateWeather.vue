@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import useCourseForecast from '../../composables/useCourseForecast';
 import type { HikingCandidate } from '../../types/hikingTypes';
-import { dayLabel, timeLabel, weatherSummary } from '../../utils/hiking';
+import { dayLabel, midtermSummary, noForecastLabel, timeLabel, weatherSummary } from '../../utils/hiking';
 import BaseSheet from './BaseSheet.vue';
 import CourseWeather from './CourseWeather.vue';
 import WeatherIcon from './WeatherIcon.vue';
@@ -17,9 +17,11 @@ const forecastQuery = useCourseForecast(
 const isDetailOpen = ref(false);
 
 const summary = computed(() => (forecastQuery.data.value ? weatherSummary(forecastQuery.data.value) : null));
+const midterm = computed(() => forecastQuery.data.value?.midtermForecast ?? null);
+const midtermLine = computed(() => (midterm.value ? midtermSummary(midterm.value) : null));
 const emptyMessage = computed(() => {
   if (props.candidate.past) return '지난 날짜예요';
-  if (forecastQuery.data.value) return '아직 예보가 없어요';
+  if (forecastQuery.data.value) return noForecastLabel(props.candidate.startAt);
   return forecastQuery.isError.value ? '날씨를 불러오지 못했어요' : '날씨를 확인하고 있어요';
 });
 </script>
@@ -34,6 +36,13 @@ const emptyMessage = computed(() => {
         </span>
       </p>
       <button type="button" @click="isDetailOpen = true">자세히</button>
+    </template>
+    <template v-else-if="midterm && midtermLine">
+      <p>
+        <WeatherIcon :name="midtermLine.iconName" />
+        <span>{{ midtermLine.label }}</span>
+      </p>
+      <span class="region">{{ midterm.regionName }} 지역 예보</span>
     </template>
     <p v-else class="empty">{{ emptyMessage }}</p>
   </div>
@@ -64,6 +73,12 @@ p {
 
 .empty {
   color: var(--grey-70);
+}
+
+.region {
+  flex: none;
+  color: var(--grey-70);
+  font-size: 0.8125rem;
 }
 
 em {

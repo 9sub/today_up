@@ -1,4 +1,4 @@
-import type { CourseForecast } from '../composables/useCourseForecast';
+import type { CourseForecast, MidtermForecast } from '../composables/useCourseForecast';
 import type { HikingCandidate, HikingPlan } from '../types/hikingTypes';
 import { convertToIconName } from './utils';
 
@@ -93,6 +93,21 @@ const SEVERE_COLD = -5;
 
 export function hasForecast(forecast: CourseForecast) {
   return !!(forecast.startCard || forecast.arrivalCard || forecast.descentCard);
+}
+
+/** 시도 단위 예보 한 줄. 예: 맑음 · 강수확률 10% */
+export function midtermSummary({ weather, sky, precipitationType, precipitationProbability }: MidtermForecast) {
+  return {
+    iconName: convertToIconName({ precipitationType, sky }),
+    label: precipitationProbability === null ? weather : `${weather} · 강수확률 ${precipitationProbability}%`,
+  };
+}
+
+/** 예보가 없을 때 적는 말. 10일 안쪽인데 없으면 아직 받지 못한 것이다. */
+export function noForecastLabel(startAt: string) {
+  const startDay = new Date(startAt).setHours(0, 0, 0, 0);
+  const daysLeft = Math.round((startDay - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  return daysLeft >= 10 ? '10일 전부터 날씨가 보여요' : '아직 예보가 없어요';
 }
 
 /** 후보 카드에 적는 날씨 한 줄. 산행 중 가장 나쁜 날씨를 앞에 적고, 조심할 것은 따로 돌려준다. 예보가 없으면 null이다. */
