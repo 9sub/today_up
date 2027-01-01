@@ -26,8 +26,10 @@ today-up:
   worker:
     scheduling:
       pool-size: ${WORKER_SCHEDULING_POOL_SIZE:6}
-      chained-forecast-cron: ${WORKER_CHAINED_FORECAST_CRON:0 2 2,5,8,11,14,17,20,23 * * *}
-      ultra-short-forecast-cron: ${WORKER_ULTRA_SHORT_FORECAST_CRON:0 5,15,25,35,45,55 * * * *}
+      # 발표하고 20분이 지나야 새 예보를 요청한다(ForecastApiTimeUtil). 그보다 일찍 돌면 3시간 전 예보를 받는다.
+      chained-forecast-cron: ${WORKER_CHAINED_FORECAST_CRON:0 25 2,5,8,11,14,17,20,23 * * *}
+      # 초단기예보가 단기예보를 고쳐 쓰므로 단기예보 수집이 끝난 뒤에 돈다.
+      ultra-short-forecast-cron: ${WORKER_ULTRA_SHORT_FORECAST_CRON:0 30,50 * * * *}
       zone: ${WORKER_SCHEDULING_ZONE:Asia/Seoul}
     warning:
       collect-interval: ${WORKER_WARNING_COLLECT_INTERVAL:PT5M}
