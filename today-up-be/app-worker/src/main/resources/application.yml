@@ -33,6 +33,8 @@ today-up:
       zone: ${WORKER_SCHEDULING_ZONE:Asia/Seoul}
     warning:
       collect-interval: ${WORKER_WARNING_COLLECT_INTERVAL:PT5M}
+      # 실패하면 이만큼 쉬고 다시 요청한다. 한 차례에 최대 3번 요청한다.
+      retry-delay: ${WORKER_WARNING_RETRY_DELAY:PT3S}
       region-check-interval: ${WORKER_WARNING_REGION_CHECK_INTERVAL:PT24H}
 
 kma:
