@@ -32,11 +32,11 @@ const warningBox = computed(() => {
   if (!props.warnings) return { title: '특보 확인 불가', text: '지금은 특보 정보를 확인할 수 없습니다.' };
   const first = firstWarning.value;
   if (!first) return { title: '특보 없음', text: '현재 이 산에 내려진 특보가 없습니다.' };
-  const [region, ...others] = first.regionNames;
-  const regions = others.length ? `${region} 외 ${others.length}곳` : region;
+  const [area, ...others] = first.areas;
+  const areas = others.length ? `${area.name} 외 ${others.length}곳` : area.name;
   return {
     title: [first.title, ...otherWarningTitles.value].join(' · '),
-    text: `${regions} · ${releaseLabel(first) || effectiveLabel(first)}`,
+    text: `${areas} · ${releaseLabel(first) || effectiveLabel(first)}`,
   };
 });
 

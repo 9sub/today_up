@@ -32,13 +32,13 @@ onBeforeUnmount(() => observer.disconnect());
 
 const land = computed(() => Object.values(data.value?.regions ?? {}).map((region) => region.path).join(''));
 
-const selectedIds = computed(() => new Set(props.selected?.warning.regionIds));
+const selectedIds = computed(() => new Set(props.selected?.warning.areas.flatMap((area) => area.regionIds)));
 const missingNames = computed(() => {
   if (!data.value) return [];
   const { regions } = data.value;
   const shown = props.selected ? [props.selected.warning] : props.warnings;
   return [...new Set(shown.flatMap((warning) =>
-    warning.regionNames.filter((_, index) => !regions[warning.regionIds[index]])))];
+    warning.areas.filter((area) => area.regionIds.some((id) => !regions[id])).map((area) => area.name)))];
 });
 
 const view = computed(() => {
@@ -55,7 +55,7 @@ const areas = computed(() => {
   if (!data.value || !view.value) return [];
   const levels = new Map<string, Warning['level']>();
   for (const warning of props.warnings) {
-    for (const id of warning.regionIds) {
+    for (const id of warning.areas.flatMap((area) => area.regionIds)) {
       const level = levels.get(id);
       if (!level || severity(warning.level) > severity(level)) levels.set(id, warning.level);
     }
@@ -115,21 +115,23 @@ const labels = computed(() => {
     }));
   const names = placePeaks(true);
   if (props.selected) {
-    const { regionIds, regionNames } = props.selected.warning;
     const { scale, x, y } = view.value;
-    names.push(...placer.placeRegions(regionIds.flatMap((id, index) => (regions[id] ? [{
-      name: regionNames[index],
-      box: toScreenBox(regions[id].mainBox, view.value!),
-      x: regions[id].label[0] * scale + x,
-      y: regions[id].label[1] * scale + y,
-    }] : []))).map((label) => ({ label, isMinor: false })));
+    names.push(...placer.placeRegions(props.selected.warning.areas.flatMap(({ name, regionIds }) => {
+      const region = regions[regionIds[0]];
+      return region ? [{
+        name,
+        box: toScreenBox(region.mainBox, view.value!),
+        x: region.label[0] * scale + x,
+        y: region.label[1] * scale + y,
+      }] : [];
+    })).map((label) => ({ label, isMinor: false })));
   }
   names.push(...placePeaks(false));
   return names.flatMap(({ label, isMinor }) => (label ? [{ ...label, isMinor }] : []));
 });
 
 const description = computed(() => (props.selected
-  ? `${props.selected.warning.title} 지역: ${props.selected.warning.regionNames.join(', ')}`
+  ? `${props.selected.warning.title} 지역: ${props.selected.warning.areas.map((area) => area.name).join(', ')}`
   : '특보가 내려진 지역을 칠한 전국 지도'));
 </script>
 

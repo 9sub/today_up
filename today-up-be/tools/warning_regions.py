@@ -5,6 +5,7 @@
 표에 없는 시군구는 시군 전체가 한 구역이다.
 """
 import json
+import re
 from pathlib import Path
 
 JEJU_MOUNTAIN_M = 600
@@ -134,6 +135,44 @@ def region_name(town_name, elevation=None):
         city = city[:city.index("시") + 1]
     name = city[:-1]
     return WHOLE_CITY_NAMES.get(name, name)
+
+
+# 여러 구역으로 나뉜 시군의 구역 번호는 대개 앞 여섯 자리가 같다. 그렇지 않은 곳: {시군: 구역 이름들}
+SPREAD_CITIES = {
+    "서울시": ["서울동남권", "서울동북권", "서울서남권", "서울서북권"],
+    "부산시": ["부산동부", "부산중부", "부산서부"],
+    "울산시": ["울산동부", "울산서부"],
+    "옹진군": ["옹진", "백령도.대청도", "연평도.우도"],
+    "신안군": ["신안(흑산면 제외)", "흑산도.홍도"],
+    "여수시": ["여수", "거문도.초도"],
+    # 제주도산지는 두 시에 걸쳐 있다.
+    "제주시": ["제주시북부", "제주시서부", "제주시동부", "제주시중산간", "추자도", "제주도산지"],
+    "서귀포시": ["서귀포시남부", "서귀포시서부", "서귀포시동부", "서귀포시중산간", "제주도산지"],
+}
+# 구역 이름에서 시군 이름을 그대로 가져올 수 없는 곳: {번호 앞 여섯 자리: 시군}
+# 광주는 경기도 광주시와, 강원도 고성군은 경상남도 고성군과 헷갈리지 않게 적는다.
+CITY_NAMES = {"L10222": "고성군(강원)", "L10319": "보령시", "L10832": "함양군", "L11101": "인천시", "L11701": "세종시", "L11801": "광주광역시"}
+
+
+def split_cities(region_ids, full_names):
+    """여러 구역으로 나뉜 시군과 그 구역 번호. [{"name": 시군, "regionIds": [번호]}]. 지도에는 첫 구역에 시군 이름을 적는다."""
+    cities = [{"name": city, "regionIds": [region_ids[name] for name in names]}
+              for city, names in SPREAD_CITIES.items()]
+    spread = {region_id for city in cities for region_id in city["regionIds"]}
+    groups = {}
+    for region_id in sorted(set(region_ids.values()) - spread):
+        groups.setdefault(region_id[:6], []).append(region_id)
+    for prefix, ids in groups.items():
+        if len(ids) > 1:
+            # 고흥군남부 → 고흥군
+            name = CITY_NAMES.get(prefix) or re.match(r".+?[시군]", full_names[ids[0]])[0]
+            cities.append({"name": name, "regionIds": ids})
+    return cities
+
+
+def read_full_names(path: Path):
+    """구역 번호마다 API가 특보에 적어 주는 이름. 예: 고흥군남부"""
+    return {row["REG_ID"]: row["REG_NAME"].strip() for row in json.loads(path.read_text(encoding="utf-8"))}
 
 
 def read_region_ids(path: Path, now: str):
