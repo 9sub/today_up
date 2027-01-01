@@ -6,6 +6,7 @@ import org.example.todayup.warning.entity.CurrentWarningEntity;
 
 /**
  * @param title         강풍주의보, 대설 예비특보처럼 화면에 그대로 쓰는 이름
+ * @param type          강풍, 대설처럼 수준을 뺀 종류. 기상청이 보낸 그대로라 정해진 목록이 없다
  * @param regionId      기상청 특보구역 번호. 화면이 지도에서 구역을 찾을 때 쓴다
  * @param inEffect      지금 발효 중인지
  * @param effectiveTo   예비특보만 있다. 발효가 예상되는 시간대의 끝
@@ -14,6 +15,7 @@ import org.example.todayup.warning.entity.CurrentWarningEntity;
  */
 public record WarningResponse(
         String title,
+        String type,
         WarningLevel level,
         String regionId,
         String regionName,
@@ -28,6 +30,7 @@ public record WarningResponse(
     public static WarningResponse of(CurrentWarningEntity warning, LocalDateTime now) {
         return new WarningResponse(
                 warning.getLevel().titleOf(warning.getType()),
+                warning.getType(),
                 warning.getLevel(),
                 warning.getRegionId(),
                 warning.getRegionName(),

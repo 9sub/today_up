@@ -82,6 +82,7 @@ class WarningControllerTest {
         getCourseWarnings()
                 .andExpect(jsonPath("$.available").value(true))
                 .andExpect(jsonPath("$.duringHike[*].title", contains("한파경보", "강풍주의보", "대설 예비특보")))
+                .andExpect(jsonPath("$.duringHike[*].type", contains("한파", "강풍", "대설")))
                 .andExpect(jsonPath("$.duringHike[1].inEffect").value(true))
                 .andExpect(jsonPath("$.duringHike[2].inEffect").value(false))
                 .andExpect(jsonPath("$.releasedBeforeStart", hasSize(0)));
@@ -107,8 +108,10 @@ class WarningControllerTest {
                 .andExpect(jsonPath("$.mountains", hasSize(1)))
                 .andExpect(jsonPath("$.mountains[0].mountainName").value("설악산"))
                 .andExpect(jsonPath("$.mountains[0].warnings[*].title", contains("강풍경보", "강풍주의보")))
+                .andExpect(jsonPath("$.mountains[0].warnings[*].type", contains("강풍", "강풍")))
                 .andExpect(jsonPath("$.mountains[0].warnings[*].regionId", contains(ALSO_LINKED, LINKED)))
-                .andExpect(jsonPath("$.otherRegions[*].title", contains("건조주의보")));
+                .andExpect(jsonPath("$.otherRegions[*].title", contains("건조주의보")))
+                .andExpect(jsonPath("$.otherRegions[*].type", contains("건조")));
     }
 
     @Test

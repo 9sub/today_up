@@ -1,5 +1,7 @@
 export interface Warning {
   title: string;
+  // 강풍, 건조처럼 수준을 뺀 종류.
+  type: string;
   level: 'PRELIMINARY' | 'ADVISORY' | 'WARNING' | 'SEVERE_WARNING';
   regionId: string;
   regionName: string;

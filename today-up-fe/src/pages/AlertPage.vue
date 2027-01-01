@@ -27,18 +27,36 @@ const allWarnings = computed(() => [
   ...(data.value?.otherRegions ?? []),
 ]);
 
-const sections = computed(() => [
+const allSections = computed(() => [
   {
     title: '산에 내려진 특보',
-    empty: '지금 산에 내려진 특보가 없습니다.',
+    place: '산에',
     rows: (data.value?.mountains ?? []).flatMap((mountain) => toRows(mountain.warnings, mountain)),
   },
   {
     title: '그 밖의 지역',
-    empty: '그 밖의 지역에 내려진 특보가 없습니다.',
+    place: '그 밖의 지역에',
     rows: toRows(data.value?.otherRegions ?? []),
   },
 ]);
+
+// 지금 내려진 종류만, 카드가 많은 것부터 버튼으로 보여 준다.
+const types = computed(() => {
+  const counts = new Map<string, number>();
+  for (const { warning } of allSections.value.flatMap((section) => section.rows)) {
+    counts.set(warning.type, (counts.get(warning.type) ?? 0) + 1);
+  }
+  return [...counts].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
+});
+
+// 고른 종류가 모두 해제되면 전체로 돌아간다.
+const clickedType = ref<string | null>(null);
+const selectedType = computed(() => types.value.find(({ type }) => type === clickedType.value)?.type ?? null);
+
+const sections = computed(() => allSections.value.map((section) => ({
+  ...section,
+  rows: section.rows.filter((row) => !selectedType.value || row.warning.type === selectedType.value),
+})));
 const rows = computed(() => sections.value.flatMap((section) => section.rows));
 
 // 5분마다 목록을 새로 받는다. 고른 특보가 그사이 해제되면 전국 지도로 돌아간다.
@@ -51,6 +69,11 @@ function toRows(warnings: Warning[], mountain?: MountainWarnings): Row[] {
     warning,
     mountain,
   }));
+}
+
+function selectType(type: string | null) {
+  clickedType.value = type;
+  selectedKey.value = null;
 }
 
 function toggle(key: string) {
@@ -66,12 +89,24 @@ function toggle(key: string) {
         기상청 발표<template v-if="data?.checkedAt"> · {{ checkedAtLabel(data.checkedAt) }}</template>
       </p>
     </div>
+    <div v-if="!unavailable && types.length > 1" class="types" role="group" aria-label="특보 종류">
+      <button type="button" :aria-pressed="!selectedType" @click="selectType(null)">전체</button>
+      <button
+        v-for="{ type, count } in types"
+        :key="type"
+        type="button"
+        :aria-pressed="type === selectedType"
+        @click="selectType(type)"
+      >
+        {{ type }} <small>{{ count }}</small>
+      </button>
+    </div>
     <WarningMap
       v-if="!unavailable && rows.length"
       class="map"
       :warnings="rows.map((row) => row.warning)"
       :mountains="data?.mountainLocations ?? []"
-      :warned-mountain-ids="data?.mountains.map((mountain) => mountain.mountainId) ?? []"
+      :warned-mountain-ids="rows.flatMap((row) => row.mountain?.mountainId ?? [])"
       :selected="selected && { warning: selected.warning, mountainId: selected.mountain?.mountainId }"
       @show-all="selectedKey = null"
     />
@@ -82,7 +117,7 @@ function toggle(key: string) {
     <div v-else class="list">
       <section v-for="section in sections" :key="section.title">
         <h2>{{ section.title }} <small>{{ section.rows.length }}건</small></h2>
-        <p v-if="!section.rows.length" class="message">{{ section.empty }}</p>
+        <p v-if="!section.rows.length" class="message">지금 {{ section.place }} 내려진 {{ selectedType }} 특보가 없습니다.</p>
         <button
           v-for="{ key, warning, mountain } in section.rows"
           :key="key"
@@ -171,7 +206,49 @@ small {
   margin-top: 1.2rem;
 }
 
-/* 카드를 내려 보면서 눌러도 지도가 보이게 머리글 아래에 붙여 둔다. */
+/* 카드를 내려 보면서 눌러도 종류 버튼과 지도가 보이게 머리글 아래에 붙여 둔다. */
+.types {
+  position: sticky;
+  z-index: 1;
+  top: 5rem;
+  display: flex;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  height: 3.25rem;
+  margin: 0 -1rem;
+  padding: 1rem 1rem 0;
+  overflow-x: auto;
+  background: var(--grey-0);
+  scrollbar-width: none;
+}
+
+.types button {
+  flex: none;
+  height: 2.25rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--grey-30);
+  border-radius: 999px;
+  background: var(--grey-10);
+  color: var(--grey-80);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.types button[aria-pressed='true'] {
+  border-color: var(--grey-100);
+  background: var(--grey-100);
+  color: var(--grey-0);
+}
+
+.types small {
+  margin-left: 0.15rem;
+  color: inherit;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
 .map {
   position: sticky;
   z-index: 1;
@@ -179,6 +256,11 @@ small {
   margin: 0 -1rem;
   padding: 1rem 1rem 0.6rem;
   background: var(--grey-0);
+}
+
+.types + .map {
+  top: 8.25rem;
+  padding-top: 0.75rem;
 }
 
 .card {
@@ -291,6 +373,7 @@ small {
     --map-height: 16rem;
   }
 
+  .types,
   .map {
     position: static;
   }
@@ -301,15 +384,23 @@ small {
     --map-height: min(38rem, calc(100dvh - 9.5rem));
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     gap: 0 2.5rem;
     padding-inline: max(2rem, calc(50vw - 34rem));
   }
 
-  .map {
+  .types {
+    position: static;
+    flex-wrap: wrap;
+    height: auto;
+    margin: 0;
+    padding-inline: 0;
+  }
+
+  .page .map {
     position: sticky;
     top: 5.5rem;
-    grid-row: 1 / 3;
+    grid-row: 1 / 4;
     grid-column: 2;
     align-self: start;
     margin: 0;
@@ -317,6 +408,7 @@ small {
   }
 
   .title,
+  .types,
   .list {
     grid-column: 1;
   }
